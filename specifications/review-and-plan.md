@@ -23,6 +23,8 @@ Read the [candidate Core specification](core-draft.md) for the equations and byt
 
 ## Approval register
 
+The author confirms that characters may repeat within one grid. At gate A1, settle how a literal-character profile chooses among matching starting cells and how its ciphertext resolves a repeated destination. The example row `A B A C` in Core §4 should exercise both occurrences and their inverses.
+
 | Gate | Decision and proposed choice | Consequence of a different choice |
 |---|---|---|
 | A1 · before Phase 1 | Line-preserving wrapping is specified by the author. Review the proposed rectangular representation, row-major indexing, positive y south, unique u32 IDs, common domain and forward/inverse tables. | The GOBLIN fixture is the acceptance example for the boundary convention. Representation and storage remain engineering choices. |
