@@ -1,0 +1,1183 @@
+Runes — Dynamic Spatial Cryptography
+
+
+
+Status: Experimental design specification
+
+Origin: Goblin Programming Language
+
+
+
+1. Overview
+
+
+
+Runes is an experimental symmetric cryptographic system based on dynamic spatial transformations, procedurally generated grids, variable movement sequences, and linguistic substitution.
+
+
+
+Originally conceived as a manually executable cipher for exchanging written messages, Runes extends this concept into a programmable cryptographic architecture capable of operating across arbitrarily sized grids, symbol sets, dictionaries, and transformation sequences.
+
+
+
+The system is designed to operate without requiring secrecy of its underlying algorithm. Its security must ultimately depend on the secrecy of its cryptographic key.
+
+
+
+2. Design Principles
+
+
+
+- The algorithm and its implementation shall be publicly available.
+
+- Encryption must be fully reversible with the correct key.
+
+- The original plaintext must be preserved without information loss.
+
+- Identical messages encrypted under the same key with different nonces should produce different ciphertexts.
+
+- Cryptographic parameters shall be independently derived from secret key material.
+
+- No master keys, privileged decryption mechanisms, or intentional backdoors shall exist.
+
+- The system shall support independent mathematical analysis and cryptanalysis.
+
+- Complexity alone shall not be considered evidence of security.
+
+
+
+3. Spatial Environment
+
+
+
+Runes operates within a procedurally generated spatial environment referred to as a grid.
+
+
+
+Grids are not restricted to particular dimensions, character sets, or geometries.
+
+
+
+Possible configurations include:
+
+
+
+- 6×6
+
+- 16×16
+
+- 100×100
+
+- 1,000×1,000
+
+- 10,000×10,000
+
+- Rectangular grids
+
+- Higher-dimensional grids
+
+
+
+A 1,000×1,000 grid contains one million addressable positions.
+
+
+
+Each position contains a symbol identifier. Symbols may correspond to Unicode characters, binary values, linguistic tokens, or internally defined representations.
+
+
+
+A grid may be materialized in memory or represented through a reproducible mathematical permutation.
+
+
+
+Grid arrangements are generated deterministically from cryptographically derived seeds, allowing independent participants possessing the correct key to reconstruct identical environments.
+
+
+
+4. Dynamic Movement
+
+
+
+Encryption is performed by moving through the spatial environment from an identified starting position.
+
+
+
+Each movement consists of a direction and distance.
+
+
+
+For example:
+
+
+
+N:1
+
+SW:731
+
+E:92
+
+NE:482
+
+S:17
+
+NW:304
+
+
+
+Neither direction nor distance is required to follow a conventional or repeating sequence.
+
+
+
+Movement parameters are derived pseudorandomly from secret key material and message-specific state.
+
+
+
+A transformation may consist of one movement or a sequence of movements. Subsequent movements may occur within different grid arrangements.
+
+
+
+Grid boundaries wrap around according to the geometry of the selected environment.
+
+
+
+The movement system must support reaching every valid grid position without introducing unintended statistical biases.
+
+
+
+5. Symbolic Representation
+
+
+
+Runes separates the representation of information from its spatial transformation.
+
+
+
+A symbol does not necessarily represent a single character. It may represent a letter, digit, phoneme, syllable, consonant cluster, word, phrase, binary sequence, or control instruction.
+
+
+
+An illustrative dictionary might contain:
+
+
+
+; = F
+
+Ω = THR
+
+Ж = ING
+
+§ = THE
+
+龍 = THROUGH
+
+Ψ = AT
+
+∆ = SPACE
+
+※ = NULL
+
+
+
+These associations are illustrative rather than permanent.
+
+
+
+Symbol dictionaries may be procedurally generated from secret key material.
+
+
+
+Multiple symbols may represent the same linguistic unit, allowing identical plaintext sequences to receive different symbolic representations.
+
+
+
+The system must support arbitrary binary data through a lossless fallback encoding.
+
+
+
+6. Linguistic Transformation
+
+
+
+Runes may optionally employ variable linguistic tokenization before spatial encryption.
+
+
+
+A single word may be represented through several different token sequences.
+
+
+
+For example:
+
+
+
+THROUGH
+
+
+
+T + H + R + O + U + G + H
+
+TH + R + OUGH
+
+THR + OUGH
+
+THROUGH
+
+
+
+The selected representation may vary between messages and between occurrences of the same word.
+
+
+
+Language-specific dictionaries may incorporate syllabaries, phonemic representations, common character clusters, words, and phrases.
+
+
+
+All transformations must remain lossless. Phonemic or syllabic representations that introduce ambiguity must include sufficient information to reconstruct the original text exactly.
+
+
+
+Linguistic transformation is optional and must not be required for the security of the underlying cipher.
+
+
+
+7. Key Architecture
+
+
+
+The advanced Runes system shall use cryptographically generated secret keys.
+
+
+
+A proposed initial key size is 256 bits.
+
+
+
+A master key may be used to derive independent subkeys controlling:
+
+
+
+- Grid generation
+
+- Symbol dictionaries
+
+- Linguistic tokenization
+
+- Movement directions
+
+- Movement distances
+
+- Transformation rounds
+
+- Padding and decoy generation
+
+- Authentication
+
+
+
+Subkeys shall be derived using a documented cryptographic key derivation function with distinct domain identifiers.
+
+
+
+Every encryption operation shall incorporate a unique nonce under the applicable key.
+
+
+
+The nonce may be transmitted publicly. The secret key and derived secret parameters must not be exposed in the ciphertext.
+
+
+
+The original key-in-ciphertext mechanism shall remain available exclusively in the legacy cipher.
+
+
+
+8. Dynamic Transformation Rounds
+
+
+
+Runes may perform multiple transformation rounds.
+
+
+
+Each round may introduce a different grid, movement sequence, symbol permutation, or reversible mixing operation.
+
+
+
+Parameters may change between messages, blocks, individual symbols, or transformation rounds.
+
+
+
+The system shall investigate cross-symbol mixing so that transformations are not limited to independently substituting individual symbols.
+
+
+
+The number and structure of rounds shall be determined through mathematical analysis and experimentation.
+
+
+
+9. Encryption Process
+
+
+
+The conceptual encryption pipeline is:
+
+
+
+Plaintext
+
+↓
+
+Lossless encoding
+
+↓
+
+Optional linguistic tokenization
+
+↓
+
+Keyed symbol substitution
+
+↓
+
+Spatial transformation
+
+↓
+
+Reversible mixing
+
+↓
+
+Additional transformation rounds
+
+↓
+
+Authenticated ciphertext
+
+
+
+The resulting ciphertext shall include sufficient public metadata for the recipient to identify the algorithm version, nonce, encoding format, and required configuration.
+
+
+
+Secret parameters shall be independently reconstructed from the recipient's key.
+
+
+
+10. Decryption Process
+
+
+
+Decryption reconstructs the necessary secret parameters and reverses the transformation sequence.
+
+
+
+The ciphertext must first pass authentication.
+
+
+
+Transformation rounds are then reversed in the appropriate order until the original symbolic representation is recovered.
+
+
+
+Symbol substitution and linguistic encoding are subsequently reversed to reconstruct the original plaintext.
+
+
+
+Authenticated ciphertext
+
+↓
+
+Authentication verification
+
+↓
+
+Reverse transformation rounds
+
+↓
+
+Reverse spatial movement and mixing
+
+↓
+
+Reverse symbol substitution
+
+↓
+
+Lossless decoding
+
+↓
+
+Original plaintext
+
+
+
+Invalid keys, modified ciphertexts, malformed messages, and authentication failures must result in rejection rather than unauthenticated plaintext output.
+
+
+
+11. Runes Hash
+
+
+
+Runes Hash is a proposed one-way cryptographic construction derived from the spatial transformation concepts of Runes.
+
+
+
+Unlike the cipher, Runes Hash shall employ irreversible mixing and compression to produce fixed-length output.
+
+
+
+Research objectives include preimage resistance, second-preimage resistance, collision resistance, and strong diffusion.
+
+
+
+A separate password-hashing construction may additionally investigate configurable computational and memory costs.
+
+
+
+The security of the cipher shall not be assumed to establish the security of its hashing derivatives.
+
+
+
+12. Runes Protocol
+
+
+
+Runes Protocol is the proposed communication architecture for establishing and maintaining encrypted communication between participants.
+
+
+
+It shall investigate authenticated key exchange, message-specific keys, key rotation, forward secrecy, replay protection, multi-device communication, and participant identity verification.
+
+
+
+Goblin Campfire and Iveki private messaging are intended applications of this protocol.
+
+
+
+Encryption and decryption shall occur on participant-controlled devices. Intermediary servers shall not possess the keys required to decrypt private conversations.
+
+
+
+13. Security Requirements
+
+
+
+Runes shall be evaluated under the assumption that an adversary possesses:
+
+
+
+- The complete algorithm specification.
+
+- The complete source code.
+
+- All public configuration parameters.
+
+- Captured ciphertexts.
+
+- Examples of corresponding plaintexts and ciphertexts.
+
+- The ability to request encryption of chosen plaintexts.
+
+
+
+The adversary shall not possess the secret key.
+
+
+
+The security objectives include confidentiality, ciphertext integrity, resistance to statistical and algebraic attacks, resistance to key recovery, and resistance to practical implementation attacks.
+
+
+
+No claimed security level shall be established solely from grid dimensions, permutation counts, round counts, or theoretical combinations of movement parameters.
+
+
+
+14. Research and Validation
+
+
+
+Runes shall be developed as an open cryptographic research project.
+
+
+
+Development shall include a formal mathematical specification, reference implementation, reproducible test vectors, performance benchmarks, statistical analysis, adversarial testing, and independent cryptographic review.
+
+
+
+Each transformation mechanism shall be evaluated for its contribution to security.
+
+
+
+Experimental implementations shall not replace established production cryptography until their security has been adequately established.
+
+
+
+15. Project Objective
+
+
+
+The objective of Runes is to investigate a distinctive cryptographic architecture combining dynamic spatial environments, procedurally generated permutations, variable movement sequences, and optional linguistic transformations.
+
+
+
+Runes seeks to establish its security through mathematical properties and adversarial evaluation rather than secrecy of its implementation.
+
+
+
+The original manually executable cipher shall remain part of its heritage, while the advanced architecture shall be developed as an independent cryptographic research system.
+
+
+
+16. Multi-Hop Spatial Transformations
+
+An individual directional movement within a spatial environment is referred to as a hop.
+
+A symbol transformation may consist of one or more sequential hops.
+
+Each hop shall support independently configurable or pseudorandomly generated parameters, including:
+
+
+
+
+
+Movement direction.
+
+
+
+Movement distance.
+
+
+
+Movement primitive.
+
+
+
+Grid selection.
+
+
+
+Grid arrangement.
+
+The number of hops performed per symbol may itself vary pseudorandomly.
+
+The result of each hop becomes the input of the subsequent hop.
+
+Decryption shall reverse both the order and the operation of each hop.
+
+16.1 Intra-Grid Hopping
+
+An intra-grid hop performs a spatial transformation within the current grid.
+
+16.2 Inter-Grid Hopping
+
+An inter-grid hop transitions between independently arranged grids.
+
+The symbol identifier resulting from the preceding hop is located within the subsequent grid before the next movement is performed.
+
+All grids participating in a transformation must contain the same unique symbol identifiers or employ a separately defined reversible mapping between their respective symbol domains.
+
+Grid selection may change between messages, symbols, transformation rounds, or individual hops.
+
+16.3 Movement Primitives
+
+The system shall initially support cardinal and diagonal movements.
+
+Additional movement primitives may include chess-inspired movements, independently variable coordinate displacements, and other mathematically reversible transformations.
+
+All movement primitives must possess a deterministic inverse.
+
+16.4 Transformation Simplification
+
+Sequential movements within an unchanged wrapping grid may mathematically reduce to a single effective displacement.
+
+The implementation and research tools shall account for this property when evaluating the contribution of multiple hops.
+
+17. Implementation Architecture
+
+Runes shall be developed as an independent, open-source Rust library.
+
+The implementation shall not depend upon the Goblin programming language or any particular application.
+
+The project shall be organized as a Rust workspace containing modular components.
+
+runes/
+├── crates/
+│   ├── runes-core/
+│   ├── runes-classic/
+│   ├── runes-lab/
+│   ├── runes-cli/
+│   ├── runes-node/
+│   └── runes-wasm/
+├── specifications/
+├── research/
+├── benchmarks/
+├── test-vectors/
+├── examples/
+└── documentation/
+
+Runes Core shall contain the advanced spatial transformation engine.
+
+Runes Classic shall preserve the original human-executable cipher and its earlier computational implementations.
+
+Runes Lab shall provide experimental evaluation and cryptanalysis tools.
+
+Runes CLI shall provide standalone command-line encryption, decryption, benchmarking, and testing.
+
+Runes Node shall expose the library to JavaScript and TypeScript applications through native Node.js bindings.
+
+Runes WASM shall expose the library through WebAssembly for browser-based and other compatible environments.
+
+Goblin shall be capable of consuming Runes through its native Rust interface.
+
+Runes Hash and Runes Protocol shall be developed as separate components after the initial cipher implementation.
+
+18. Configuration and Experimental Profiles
+
+Runes shall support configurable experimental profiles.
+
+Configurable parameters shall include:
+
+
+
+
+
+Grid dimensions.
+
+
+
+Grid generation method.
+
+
+
+Grid count.
+
+
+
+Grid switching frequency.
+
+
+
+Symbol domain.
+
+
+
+Direction selection.
+
+
+
+Distance selection.
+
+
+
+Minimum and maximum hop counts.
+
+
+
+Movement primitives.
+
+
+
+Transformation round count.
+
+
+
+Symbol substitution.
+
+
+
+Homophonic substitution.
+
+
+
+Linguistic substitution.
+
+
+
+Dummy symbol insertion.
+
+
+
+Cross-symbol mixing.
+
+Each mechanism shall be independently testable.
+
+Experimental profiles shall possess unique identifiers and version numbers.
+
+Identical keys, nonces, profiles, and plaintext inputs must produce identical ciphertext outputs.
+
+Experimental profiles shall not be described as security levels unless their security properties have been independently established.
+
+Unsupported or excessively resource-intensive configurations must be rejected.
+
+19. Public Programming Interface
+
+The library shall expose a consistent high-level programming interface across supported environments.
+
+The initial interface shall support:
+
+generate_key()
+encrypt(plaintext, key, configuration)
+decrypt(ciphertext, key)
+encrypt_file(input, output, key, configuration)
+decrypt_file(input, output, key)
+validate_configuration(configuration)
+selftest()
+
+Encryption shall generate or securely allocate a unique nonce unless an explicit nonce is supplied for controlled testing.
+
+The caller shall not be required to manually generate grids, movement sequences, or substitution dictionaries.
+
+All cryptographic randomness shall originate from appropriate cryptographically secure sources.
+
+The library shall support arbitrary binary input without lossy normalization.
+
+Keys and plaintext shall not be included in diagnostic logs.
+
+20. Ciphertext Serialization
+
+Runes shall employ a documented, versioned binary ciphertext format.
+
+The format shall contain:
+
+
+
+
+
+Format identifier.
+
+
+
+Algorithm version.
+
+
+
+Experimental profile identifier.
+
+
+
+Public configuration parameters, where required.
+
+
+
+Nonce.
+
+
+
+Encrypted payload.
+
+
+
+Authentication tag.
+
+Public metadata shall be included in authentication verification.
+
+All integer representations, byte ordering, field lengths, encoding rules, and parsing requirements must be explicitly documented.
+
+Secret keys, derived subkeys, secret seeds, and movement instructions shall not be exposed.
+
+Optional Base64 and hexadecimal representations may be provided for transporting ciphertext through text-based systems.
+
+Malformed, unsupported, or unauthenticated ciphertext shall be rejected.
+
+21. Runes Lab
+
+Runes Lab shall be an independent research and cryptanalysis toolkit developed alongside Runes Core.
+
+Its purpose is to identify weaknesses, evaluate cryptographic behavior, and measure the contribution of individual transformation mechanisms.
+
+21.1 Correctness Testing
+
+The toolkit shall support:
+
+
+
+
+
+Encryption and decryption round-trip testing.
+
+
+
+Property-based testing.
+
+
+
+Deterministic reproducibility testing.
+
+
+
+Cross-platform compatibility testing.
+
+
+
+Published reference test vectors.
+
+
+
+Incorrect-key rejection testing.
+
+
+
+Ciphertext tampering tests.
+
+
+
+Malformed-input fuzzing.
+
+
+
+Boundary and resource-exhaustion testing.
+
+21.2 Statistical Analysis
+
+The toolkit shall investigate:
+
+
+
+
+
+Symbol frequency distributions.
+
+
+
+Positional bias.
+
+
+
+Entropy.
+
+
+
+Serial correlation.
+
+
+
+Repeating patterns.
+
+
+
+Differential distributions.
+
+
+
+Diffusion and avalanche behavior where applicable.
+
+Statistical results shall not independently establish cryptographic security.
+
+21.3 Cryptanalysis
+
+The toolkit shall support research into:
+
+
+
+
+
+Ciphertext-only attacks.
+
+
+
+Known-plaintext attacks.
+
+
+
+Chosen-plaintext attacks.
+
+
+
+Chosen-ciphertext attacks.
+
+
+
+Exhaustive key search.
+
+
+
+Grid reconstruction.
+
+
+
+Movement prediction.
+
+
+
+Algebraic simplification.
+
+
+
+Differential cryptanalysis.
+
+
+
+Distinguishing attacks.
+
+
+
+Timing and side-channel analysis.
+
+Attacks may initially target deliberately reduced experimental configurations.
+
+21.4 Ablation Studies
+
+Individual transformation mechanisms shall be enabled and disabled independently to evaluate their contributions.
+
+Research shall include a simple pseudorandom spatial displacement construction as a control.
+
+The effectiveness of additional grids, hops, substitution mechanisms, movement primitives, and mixing operations shall be evaluated against this baseline.
+
+22. Performance Benchmarking
+
+Runes shall be evaluated across multiple hardware architectures and experimental profiles.
+
+Measurements shall include:
+
+
+
+
+
+Encryption throughput.
+
+
+
+Decryption throughput.
+
+
+
+Grid generation time.
+
+
+
+Key initialization time.
+
+
+
+Peak memory consumption.
+
+
+
+CPU utilization.
+
+
+
+Ciphertext expansion.
+
+
+
+Small-message latency.
+
+
+
+Large-file performance.
+
+
+
+Browser and mobile performance.
+
+Performance shall be compared with established cryptographic implementations providing comparable functionality.
+
+Computational complexity shall not be treated as a substitute for cryptographic strength.
+
+23. Application Integration
+
+Runes is intended to become a general-purpose cryptographic library capable of supporting multiple applications.
+
+Potential applications include:
+
+
+
+
+
+End-to-end encrypted communication through Goblin Campfire and Iveki.
+
+
+
+Encrypted notes, credentials, and documents within Holster.
+
+
+
+Confidential financial information and transaction records within the Bank of Inora.
+
+
+
+Encrypted deployment credentials within Sheriff Cloud.
+
+
+
+General-purpose encryption through Goblin and other programming languages.
+
+Digital signatures, authenticated key exchange, password hashing, and tamper-evident ledgers may be supported through established cryptographic primitives.
+
+These capabilities shall not be represented as properties of the Runes symmetric cipher itself.
+
+Production applications shall continue to rely upon established cryptography until the experimental Runes construction has undergone adequate independent security evaluation.
+
+24. Implementation Phases
+
+Development shall proceed incrementally.
+
+Phase 1 — Spatial Foundation
+
+Implement configurable grids, deterministic grid generation, symbol identifiers, reversible movement primitives, variable directions, variable distances, multi-hop transformations, and inter-grid hopping.
+
+Phase 2 — Cryptographic Foundation
+
+Implement key generation, domain-separated key derivation, deterministic cryptographic parameter generation, nonce management, authentication, and ciphertext serialization.
+
+Phase 3 — Research Infrastructure
+
+Implement Runes Lab, automated testing, reference test vectors, benchmarking, reduced experimental configurations, and initial cryptanalysis tools.
+
+Phase 4 — Advanced Transformations
+
+Implement homophonic substitution, linguistic tokenization, dummy symbols, cross-symbol mixing, and additional reversible transformation mechanisms.
+
+Phase 5 — External Interfaces
+
+Implement the standalone CLI, Node.js bindings, WebAssembly bindings, Goblin integration, and developer documentation.
+
+Phase 6 — Research Publication
+
+Publish the complete algorithm specification, reference implementation, test vectors, benchmarks, research findings, known limitations, and public cryptanalysis challenges.
+
+Runes Hash and Runes Protocol shall be addressed through separate design and implementation specifications.
+
+
+
+
+
+3. Technical decisions before implementation
+
+I would establish the following initial defaults. These are my proposed engineering decisions, not previously finalized requirements.
+
+Component
+
+Proposed initial implementation
+
+Programming language
+
+Rust
+
+Secret key
+
+256 bits
+
+Nonce
+
+128 bits, with per-key uniqueness requirements
+
+Key derivation
+
+HKDF-SHA256
+
+Pseudorandom parameter generation
+
+ChaCha20 with domain-separated derived keys
+
+Grid generation
+
+Deterministic Fisher–Yates shuffle with unbiased sampling
+
+Grid geometry
+
+Two-dimensional rectangular torus
+
+Grid identifiers
+
+Unsigned 32-bit integers
+
+Input
+
+Arbitrary bytes
+
+Authentication
+
+HMAC-SHA256 using a separately derived key
+
+Node.js bindings
+
+NAPI-RS
+
+Browser bindings
+
+wasm-bindgen
+
+Testing
+
+Rust unit tests, proptest, cargo-fuzz
+
+Benchmarking
+
+Criterion
+
+HKDF and ChaCha20 are documented cryptographic building blocks. Using them to generate parameters lets us concentrate our research on the distinctive Runes transformations rather than simultaneously inventing a random number generator.
+
+RFC Editor+1
+
+
+
+We would still need to document the exact domain labels, counter encoding, parameter sampling, nonce lifecycle, binary encoding, authentication coverage and transformation algorithms. Otherwise, two independently developed implementations might behave differently.
+
+Also, Runes Lab must evaluate the spatial construction independently of any outer protective encryption. Passing statistical tests is not proof of cryptographic security.
+
+NIST Computer Security Resource Center
+
+
+
+4. Is it enough for a coding agent?
+
+Deliverable
+
+Existing document
+
+With additions
+
+Understand the project vision
+
+
+
+
+
+Build a basic prototype
+
+
+
+
+
+Implement all intended mechanisms
+
+
+
+
+
+Structure the Rust project
+
+
+
+
+
+Build Runes Lab
+
+
+
+
+
+Support external applications
+
+
+
+
+
+Produce interoperable implementations
+
+
+
+
+
+Establish cryptographic security
+
+
+
+
+
+5. What I would tell the coding agent
+
+Once you've added those sections, I would give your coding agent the specification along with this instruction:
+
