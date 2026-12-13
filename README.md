@@ -17,6 +17,7 @@ cargo run --locked --release -p runes-lab -- bench
 
 | Document | What it contains |
 |---|---|
+| [The Jacket Cipher](research/jacket-cipher/README.md) | The original grid photograph, transcription, memorized distance key, independent grid/key rotation and two verified examples. |
 | [Original design](specifications/original-design.txt) | The complete supplied design and technical addendum. |
 | [Runes Core draft](specifications/core-draft.md) | The corrected spatial primitive, deterministic parameter generation, encoding, proposed authenticated byte format and resource limits. |
 | [Reference vectors](specifications/reference-vectors.md) | Fixed 9×9 foundation vectors, including a seeded multi-grid frame, plus the earlier 6×6 example and reduced controls. |
