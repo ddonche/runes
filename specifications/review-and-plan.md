@@ -23,6 +23,8 @@ Read the [candidate Core specification](core-draft.md) for the equations and byt
 
 ## Approval register
 
+For the text interface, review the 80-character repertoire in Core §8 using rendered samples. Confirm the glyphs and canonical byte-to-text mapping before publishing text vectors. Run lossless rendering tests with leading zero bytes and all 80 glyphs, and measure visual length and UTF-8 expansion. This is a presentation decision independent of the A1 grid representation.
+
 The author confirms that characters may repeat within one grid. At gate A1, settle how a literal-character profile chooses among matching starting cells and how its ciphertext resolves a repeated destination. The example row `A B A C` in Core §4 should exercise both occurrences and their inverses.
 
 | Gate | Decision and proposed choice | Consequence of a different choice |

@@ -1,0 +1,192 @@
+How many others utilize a 256 character set? I think it will start to get clunky after a bit. Even those ones approaching 100 characters start to look weird. But we MIGHT be able to figure this out.
+There are several existing Base256 encodings, but using 256 distinct visible characters as the native alphabet of an encryption algorithm is much less conventional.
+
+I found at least four relevant implementations:
+
+Project
+
+Symbol repertoire
+
+b256
+
+256 Unicode characters, designed for cryptographic values
+
+Base256U
+
+256 Unicode characters
+
+Base256Emoji
+
+256 emojis
+
+Printable Binary
+
+256 terminal-compatible Unicode glyphs
+
+These are encodings, not standalone ciphers. I haven't found a widely adopted modern cipher that specifies a visually curated 256-character ciphertext alphabet as an intrinsic design feature. That isn't an exhaustive finding, however. 
+
+Docs.rs
++3
+
+Finding the visual sweet spot
+There are only 94 printable, non-space ASCII characters. Beyond that, we have to introduce extended characters.
+
+Alphabet size
+
+Square grid
+
+Bits per symbol
+
+36
+
+6×6
+
+5.17
+
+64
+
+8×8
+
+6
+
+100
+
+10×10
+
+6.64
+
+144
+
+12×12
+
+7.17
+
+196
+
+14×14
+
+7.61
+
+256
+
+16×16
+
+8
+
+The advantage of 256 is that every possible byte value can be represented by exactly one grid symbol.
+
+However, the visual alphabet doesn't necessarily need to be as large as the internal grid.
+
+Designing a Runes alphabet
+I'd experiment with five categories of characters:
+
+Latin alphabet
+ABCDEFGHIJKLMNOPQRSTUVWXYZ
+abcdefghijklmnopqrstuvwxyz
+
+Numerals
+0123456789
+Extended Latin
+Æ Ø Ð Þ Œ æ ø ð þ œ Å å
+Greek characters
+Γ Δ Θ Λ Ξ Π Σ Φ Ψ Ω
+Special symbols
+§ ¶ † ‡ ± × ÷ ¤ ¥ € £ ¬ ∞ ◊
+I'd avoid emojis, invisible characters, combining accents, inconsistent character widths, and excessive punctuation.
+
+We could deliberately select characters that look like they belong to the same visual family, rather than grabbing hundreds of arbitrary Unicode symbols.
+
+Length versus alphabet size
+Here's the theoretical minimum number of output characters needed to represent 64 arbitrary bytes using different alphabet sizes.
+
+64 symbols
+
+86 characters
+
+94 symbols
+
+79 characters
+
+100 symbols
+
+78 characters
+
+128 symbols
+
+74 characters
+
+256 symbols
+
+64 characters
+
+Fewer displayed characters do not necessarily mean fewer transmitted bytes, since extended Unicode characters can occupy multiple UTF-8 bytes.
+
+I would experiment with three initial alphabet sizes: 100, 144, and 256. All three also correspond to perfect square grids.
+
+We could design a formal Runes Alphabet with the same attention to visual consistency that you applied to Goblin's syntax. The alphabet would have its own identity, while the grid arrangement and encryption parameters could remain dynamic.
+
+And we wouldn't have to sacrifice support for spaces, punctuation, newlines, arbitrary languages or binary files to achieve it.
+
+What in the fuck are you talking about grid size for?
+I unnecessarily conflated the ciphertext output alphabet with the internal encryption grid.
+
+We're discussing what encrypted Runes messages look like, not how the encryption operates.
+
+The output alphabet can contain 64, 94, 128, 256, or any other practical number of characters, independently of the internal grid dimensions.
+
+The objective here is purely visual: finding a distinctive, attractive, readable character repertoire without making the ciphertext look excessively cluttered.
+
+You do fucking realize that you aren't trying to fill each grid square with a unique symbol, right? Where are you getting this shit from?
+I introduced that restriction myself, and Codex carried it forward into its proposal for unique symbol identifiers shared across grids.
+
+You never required every grid square to contain a unique character. I incorrectly extrapolated that requirement from the original 6×6 example.
+
+A million-cell grid does not require a million distinct characters. The same character can occupy multiple cells.
+
+Unique cell coordinates and unique symbol values are two entirely different things. I conflated them.
+
+The only implementation question is how encryption and decryption resolve repeated symbols without ambiguity. That requires an explicit rule, not an arbitrary restriction on your design.
+
+So fucking figure this out. How many characters should I use?
+I'd start with 80 distinct characters. Enough variety to give Runes a distinctive appearance without making it visually obnoxious.
+
+Character category
+
+Count
+
+Uppercase letters
+
+26
+
+Lowercase letters
+
+26
+
+Numbers
+
+10
+
+ASCII special characters
+
+10
+
+Extended Latin-1 characters
+
+8
+
+Total
+
+80
+
+Proposed character repertoire:
+
+ABCDEFGHIJKLMNOPQRSTUVWXYZ
+abcdefghijklmnopqrstuvwxyz
+0123456789
+!#$%&*+-=?
+§£¥ÆØÞæø
+This gives us a predominantly alphanumeric appearance with occasional unusual symbols that establish a distinctive visual identity.
+
+I'd avoid emojis, accented letters, excessive punctuation, and obscure Unicode characters.
+
+80 is my recommended starting point, not a permanent restriction. Spaces, newlines, tabs, and additional punctuation in the original message should still be fully supported, regardless of the visible ciphertext alphabet.

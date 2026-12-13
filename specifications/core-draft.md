@@ -54,6 +54,10 @@ Let S = {0,…,N−1} be the common ID domain. For each input byte b, emit its b
 
 Shuffle(n,stream) starts with A[j]=j. For j=n−1 down through 1 inclusive, draw t=U(j+1) and swap A[j] with A[t]. Build the inverse such that inv[A[j]]=j. Grid g in round r takes A = Shuffle(N,Stream(grid,a,g)), where a=0 for epoch 0 and a=r for epoch 1. A maps **cell to ID**. Distinct streams may coincidentally yield the same permutation. Requiring distinct permutations would change the distribution. If enabled, substitution σ is the array from Shuffle(N,Stream(sub,0,0)), indexed by input ID. Apply σ once to each digit before the spatial rounds and σ⁻¹ once after all inverse rounds.
 
+### Candidate occurrence rule
+
+For review, a repeated-character profile could identify an occurrence by its label and its zero-based rank among cells with that label, counted in row-major order. For example, on the row `A B A C`, an eastward move from B reaches the second A, while an eastward move from C reaches the first A. Reversing from the correct occurrence recovers B or C respectively. Emitting just A loses that distinction. A candidate starting rule is a keyed uniform selection among occurrences of the plaintext label, using a domain-separated draw for that message position when it first enters the spatial transform. Later hops and rounds continue from the resulting occurrence. For inter-grid transfers, carrying (label, rank) is bijective if the grids have the same multiplicity of every label. A profile allowing different multiplicities needs an explicit reversible transfer map. These are proposals for gate A1. The binary profile already carries an exact destination ID.
+
 ## 5. Motion and the inter-grid map
 
 **A schedule belongs to one occurrence of an encoded symbol in one round.** For a fixed key, nonce and profile, write S(r,i) for the ordered hop list derived for round r and position i. Its length is h(r,i). Hop j selects a movement primitive, direction, distance and grid arrangement under the profile's rules. Only the ID at i traverses S(r,i). The next position gets its own derivation even if its input ID is identical. Position streams have separate addresses, so consuming more draws at i cannot shift the stream at i+1. Distinct addresses can legitimately produce equal choices.
@@ -110,6 +114,26 @@ Open by checking minimum size, magic, supported version/fields, checked arithmet
 File APIs must authenticate the same bytes they subsequently transform. Use an immutable bounded ciphertext snapshot, including a private spool for mutable inputs. Decrypt into a private temporary destination and publish atomically only after all decoding checks pass. Clean up on failure and preserve the prior output. Apply equivalent transactional publication to file encryption. Large-file chunking, replay tracking, associated application metadata and session semantics need separate formats or protocol decisions. Replaying a valid frame to this stateless opener succeeds.
 
 ## 8. Research and caller interfaces
+
+### Proposed visible ciphertext alphabet
+
+For a readable text rendering of the complete authenticated binary frame, start visual trials with these 80 characters in the proposed order. The line breaks below group the repertoire for inspection.
+
+```text
+ABCDEFGHIJKLMNOPQRSTUVWXYZ
+abcdefghijklmnopqrstuvwxyz
+0123456789
+!#$%&*+-=?
+§£¥ÆØÞæø
+```
+
+These are 62 alphanumerics, ten ASCII punctuation marks and eight additional Latin-1 characters. The grid dimensions, the number of distinct cell labels and the plaintext byte values can each vary independently of this repertoire. A million cells can share a small set of labels. Spaces, newlines, arbitrary languages and binary input remain available through the byte codec. Changing the display alphabet has no effect on flanking.
+
+A candidate renderer takes the full frame, including its tag, and represents its bytes reversibly in base 80. On receipt, recover the exact bytes and verify the tag as in §7. A displayed character is a digit of the rendered frame and can span parts of several encoded fields. The proposed repertoire alone does not specify a wire codec. Before assigning a text-format version, agree on grouping, length recovery, leading zeros, exact code points, case sensitivity and rejection of malformed text. For a fixed 64-byte input, 81 base-80 digits suffice in principle because 80⁸⁰ < 256⁶⁴ ≤ 80⁸¹. This count excludes framing overhead. Measure UTF-8 bytes separately from displayed character count.
+
+Keep 80 provisional pending visual review. Try representative ciphertexts in terminal and proportional fonts, inspect pairs such as O/0 and I/l, and check exact copy/paste round trips through intended text channels. See the [original alphabet discussion](../research/visible-alphabet-discussion.txt).
+
+### Library interfaces
 
 Expose a small Rust spatial API to Core tests and Lab that accepts a validated grid bank, ID and explicit hop list, and returns the transformed ID or inverse. A second layer expands a seeded schedule. A third composes the codec and authentication. The high-level Rust API takes a key handle for encryption and key material for decryption, with generate_key, validate_configuration, encrypt, decrypt, encrypt_file, decrypt_file and selftest entry points. Explicit schedules, deterministic nonces, reduced domains and internal traces belong to research/test interfaces with no automatic fallback from authenticated opening. Log neither keys nor plaintext. Internal trace fixtures are permitted only with published synthetic keys/data. Classic has its own parser and API.
 

@@ -11,6 +11,7 @@ Runes is an experimental spatial cipher under design for an independent Rust lib
 | [Reference vectors](specifications/reference-vectors.md) | The author's 6×6 example, inverse checks, seeded multi-grid traces, authenticated frames and rejection cases. |
 | [Review and phased plan](specifications/review-and-plan.md) | Open decisions, phase gates, correctness tests, benchmarks and cryptanalysis objectives. |
 | [Project conversation](research/project-conversation.md) | The design discussion, worked examples, corrections, terminology sources and project transfer history in chronological order. |
+| [Visible alphabet discussion](research/visible-alphabet-discussion.txt) | The supplied discussion of repeated grid characters and the proposed 80-character repertoire for displaying ciphertext. Core §§4 and 8 describe the candidate occurrence rule and text rendering. |
 
 ## The rule to preserve
 
