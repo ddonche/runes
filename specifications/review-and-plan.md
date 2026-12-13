@@ -1,6 +1,6 @@
 # Runes design review and implementation gates
 
-**Decision requested.** Approve or amend the spatial contract and the Phase 1 boundary below before starting Rust work. The candidate Core document specifies an interoperable baseline; its wire values, resource ceilings and later extension choices are proposals. The reference-vectors document supplies expected results that can challenge the proposal before code exists.
+**Implementation status.** The author approved the fixed 9×9 Phase 1 foundation. The Rust workspace includes the spatial transform, explicit role-seed streams and Lab checks. Gates B1 and B2 remain open for Phase 2. Wire values and later extensions are proposals.
 
 Read the [candidate Core specification](core-draft.md) for the equations and byte format, and the [reference vectors](reference-vectors.md) for the worked examples.
 
@@ -44,6 +44,8 @@ Approval of A1–A4 authorizes only the spatial foundation if the project owner 
 ## Phased implementation and verification plan
 
 ### Phase 1 · Spatial foundation and first Lab experiments
+
+The implemented checks cover all 81 cells in eight directions at distances 1 through 18 and u32::MAX, all byte values and all 6,561 possible digit pairs, plus the seeded per-position F3 trace. Run the commands in the [project README](../README.md) to reproduce them. Each fixed diagonal direction at distance one has two singleton cycles. From A on the canonical grid, the 64 one-hop direction/distance choices (eight directions, distances 1–8) reach 25 distinct symbols. This experiment describes the one-hop control under those exact settings.
 
 * **Build.** Establish the Rust workspace with independent runes-core and runes-lab crates. Define validated geometry, grid bank, forward/inverse maps, symbol codec, explicit schedule, seeded shuffle and a pure transform/inverse. Lab starts with small enumerable domains, explicit draw tapes, published synthetic inputs and a slow coordinate-walk oracle authored from the specification. Inject fixed seeds/words for this phase. Phase 2 owns the secret-key lifecycle and message schedule. No unauthenticated file encryption entry point.
 * **Correctness and vectors.** Use F1–F2, enumerate all 81 starts and eight directions, test line endpoints, singleton diagonals and large distances, and compare a stepwise walk with the line formula. Invert unequal multi-grid paths and test separate schedules for repeated message positions. Reject missing, duplicated and out-of-repertoire grid entries and every wrong shape. Round-trip all byte values.

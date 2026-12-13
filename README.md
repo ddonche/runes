@@ -1,6 +1,17 @@
 # Runes
 
-Runes is an experimental spatial cipher under design for an independent Rust library. **Phase 1 is paused for design review.** The companion Runes Lab is planned from the first implementation phase. No security level has been established.
+Runes is an experimental spatial cipher implemented as an independent Rust library. Phase 1 provides a fixed 9×9 spatial engine and a companion research toolkit. Its output is unauthenticated. No security level has been established.
+
+## Run the foundation
+
+```sh
+cargo test --locked --workspace
+cargo run --locked --release -p runes-lab -- check
+cargo run --locked --release -p runes-lab -- analyze
+cargo run --locked --release -p runes-lab -- bench
+```
+
+[Runes Core](crates/runes-core/src/lib.rs) includes a runnable Rust example using public fixture seeds. Use `GridBank::forward` and `inverse` for a single explicit path, or `Schedule::forward` and `inverse` for independent walks at each position. Grid construction accepts explicit rows, raw word tapes or a ChaCha20 seed. [Runes Lab](crates/runes-lab) checks flanking with a separate stepwise walker, enumerates one-hop cycles and endpoints, and times grid setup, schedule generation and each direction of transformation.
 
 ## Project record
 
@@ -33,4 +44,4 @@ One move on one grid suffices for the fundamental operation. Keyed profiles can 
 
 ## Where work resumes
 
-Review gates A1–A4 in the phased plan before implementing the spatial foundation. The fixed alphabet, dimensions and flanking rule are settled for the first implementation. Evaluate arrangement, direction, distance, hop count and grid switching with Lab before adding configurable geometry, repeated cell characters, virtual grids, linguistic transformations or other extensions. Runes Hash and Runes Protocol are outside these initial phases.
+Phase 2 requires review of the key and nonce lifecycle, authentication and the ciphertext format. Phase 1 accepts explicit research seeds for each role. F3 tests the scheduled spatial payload using independently derived fixture seeds. The authenticated frame remains a design vector. Runes Hash and Runes Protocol are outside these initial phases.
