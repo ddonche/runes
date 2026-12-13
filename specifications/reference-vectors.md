@@ -1,6 +1,49 @@
 # Runes Core · review vectors
 
-These fixtures give expected results for the candidate in [Core draft](core-draft.md). The primitive bytes and MACs use existing cryptographic tools. The small spatial examples are worked arithmetic. Independent implementation agreement is a future acceptance gate. All keys and nonces here are public fixtures. Hex strings omit spaces on the wire.
+The active foundation fixtures F1–F3 below use the fixed 9×9 profile in [Core draft](core-draft.md). V0–V8 preserve the earlier design history and mathematical controls. The foundation wire decoder rejects older profile revisions and non-9×9 dimensions.
+
+## F1 · 9×9 symbol walks
+
+This canonical arrangement is for hand calculation. Each printed line is one row of nine characters.
+
+```text
+ABCDEFGHI
+JKLMNOPQR
+STUVWXYZa
+bcdefghij
+klmnopqrs
+tuvwxyz01
+23456789!
+#$%&*+-=?
+@§£¥ÆØÞæø
+```
+
+Direct input GOBLIN with unit steps N, NE, E, SE, S, SW gives **ÞGCVRV**. Reverse with S, SW, W, NW, N, NE in the corresponding positions. For a diagonal boundary check, the entire southeast line through R is H,R. SE:1 from R gives H; NW:1 from H recovers R. The NE/SW line through A has length one, so all NE or SW distances leave A in place.
+
+## F2 · 9×9 arbitrary-byte codec
+
+Before motion, bytes 00 09 0a 20 40 50 51 ff encode as ID pairs (0,0), (0,9), (0,10), (0,32), (0,64), (0,80), (1,0), (3,12). Empty input gives no IDs. Reject a lone digit, ID 81 and the pair (3,13), which reconstructs 256. Text and binary tests should cover all 256 single-byte values and preserve leading zeros.
+
+## F3 · seeded 9×9 multi-grid frame
+
+Phase 2 candidate. Use public fixture key bytes 00 through 1f and nonce bytes 00 through 0f in ascending order. Use the Core §2 research preset and revision 2. Input bytes 00 ff yield four encoded positions [0,0,3,12]. Each hop below lists grid index, motion and resulting ID.
+
+| Position | Ordered hops |
+|---:|---|
+| 0 | (2, SE:1, 60), (0, N:2, 79), (1, W:8, 77) |
+| 1 | (0, W:1, 41), (1, N:1, 21), (2, SE:8, 44) |
+| 2 | (0, S:6, 35), (0, SW:4, 45), (1, NE:5, 35), (0, NW:5, 12) |
+| 3 | (1, S:1, 76), (0, E:4, 8), (2, NE:6, 59) |
+
+| Frame part | Hex |
+|---|---|
+| Header | `52554e53010101000200090000000900000003000000010000000800000001010403ff000000000102030405060708090a0b0c0d0e0f0400000000000000` |
+| Payload | `4d2c0c3b` |
+| Tag | `e9b7997434989d0b3c41addc67dba64f14c6ffebe3408951ea7c872651396bc2` |
+
+Concatenate the three fields. Positions 0 and 1 start with the same ID and use different schedules. Independent reproduction from the published spec is a release gate.
+
+## Historical vectors and reduced Lab controls
 
 ## V0 · GOBLIN on the 6×6 grid
 

@@ -8,17 +8,29 @@ Runes is an experimental spatial cipher under design for an independent Rust lib
 |---|---|
 | [Original design](specifications/original-design.txt) | The complete supplied design and technical addendum. |
 | [Runes Core draft](specifications/core-draft.md) | The corrected spatial primitive, deterministic parameter generation, encoding, proposed authenticated byte format and resource limits. |
-| [Reference vectors](specifications/reference-vectors.md) | The author's 6×6 example, inverse checks, seeded multi-grid traces, authenticated frames and rejection cases. |
+| [Reference vectors](specifications/reference-vectors.md) | Fixed 9×9 foundation vectors, including a seeded multi-grid frame, plus the earlier 6×6 example and reduced controls. |
 | [Review and phased plan](specifications/review-and-plan.md) | Open decisions, phase gates, correctness tests, benchmarks and cryptanalysis objectives. |
 | [Project conversation](research/project-conversation.md) | The design discussion, worked examples, corrections, terminology sources and project transfer history in chronological order. |
-| [Visible alphabet discussion](research/visible-alphabet-discussion.txt) | The supplied discussion of repeated grid characters and the proposed 80-character repertoire for displaying ciphertext. Core §§4 and 8 describe the candidate occurrence rule and text rendering. |
+| [Visible alphabet discussion](research/visible-alphabet-discussion.txt) | Historical discussion of printable ciphertext. The foundation adds @ for a total of 81 unique grid characters. |
 
-## The rule to preserve
+## The 9×9 foundation
 
-Locate each input symbol and follow the direction and distance assigned to that occurrence. **Flanking** wraps from the last square of the current finite row, column or diagonal to its first square. On the 6×6 board filled with A–Z then 0–9, the southeast diagonal through L contains just E and L. One southeast step from L lands on E. Clockwise unit moves starting north encrypt **GOBLIN → AJCEOS**. Six northward unit moves, one per character, give **GOBLIN → AI5FCH**.
+Each seeded arrangement contains the same 81 characters exactly once. In canonical index order:
+
+```text
+ABCDEFGHIJKLMNOPQRSTUVWXYZ
+abcdefghijklmnopqrstuvwxyz
+0123456789
+!#$%&*+-=?@
+§£¥ÆØÞæø
+```
+
+Raw symbol traces use those characters directly. The byte interface encodes every byte as two base-81 digits, preserving arbitrary text, whitespace and binary files.
+
+Locate each input symbol and follow the direction and distance assigned to that occurrence. **Flanking** wraps from the last square of the current finite row, column or diagonal to its first square. On the canonical 9×9 grid the southeast line through R contains just H and R. From R, one southeast step lands on H.
 
 One move on one grid suffices for the fundamental operation. Keyed profiles can vary the arrangement, direction, distance and number of hops for each position. Between grids, carry the current symbol ID and find it in the next arrangement. Each position has its own schedule, including repeated occurrences of the same input. Research claims must identify the profile and account for those separate schedules.
 
 ## Where work resumes
 
-Review gates A1–A4 in the phased plan before implementing the spatial foundation. The author has settled line-preserving wrapping. The remaining choices include representation and resource limits, encoding, deterministic sampling and the initial Core/Lab interfaces. Runes Hash and Runes Protocol are outside these initial phases.
+Review gates A1–A4 in the phased plan before implementing the spatial foundation. The fixed alphabet, dimensions and flanking rule are settled for the first implementation. Evaluate arrangement, direction, distance, hop count and grid switching with Lab before adding configurable geometry, repeated cell characters, virtual grids, linguistic transformations or other extensions. Runes Hash and Runes Protocol are outside these initial phases.
