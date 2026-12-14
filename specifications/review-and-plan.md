@@ -1,6 +1,6 @@
 # Runes design review and implementation gates
 
-**Implementation status.** The author approved the fixed 9×9 Phase 1 foundation. The Rust workspace includes the spatial transform, explicit role-seed streams and Lab checks. Gates B1 and B2 remain open for Phase 2. Wire values and later extensions are proposals.
+**Implementation status.** The author approved the fixed 9×9 foundation. The Phase 2 research implementation exercises the B1 and B2 proposals below. Wire assignments, long-term allocator policy and distribution support remain provisional.
 
 Read the [candidate Core specification](core-draft.md) for the equations and byte format, and the [reference vectors](reference-vectors.md) for the worked examples.
 
@@ -53,6 +53,10 @@ The implemented checks cover all 81 cells in eight directions at distances 1 thr
 * **Cryptanalysis and exit.** Reproduce same-line simplifications, noncommuting turns, periods that depend on diagonal length, fixed cells and disconnected direction sets. Compare endpoint counts with a single random line move on an identity arrangement. Exit when the oracle and engine agree exhaustively on the agreed toy domains and each mechanism is independently measurable.
 
 ### Phase 2 · Keyed schedules, authentication and serialization
+
+The byte and file APIs implement revision 2. A separate Python/OpenSSL fixture generator reproduces F3 and the one-grid, one-hop F4. Regression tests cover primitive vectors, every single-bit mutation and truncation of a sample frame, authenticated invalid bodies, work-limit boundaries, competing processes, counter exhaustion and atomic file replacement. Lab's `wire-bench` measures whole operations on 0, 64 and 4096 plaintext bytes. Encryption timings include the durable nonce reservation.
+
+Open evaluation work includes power-loss fault injection on supported filesystems, coverage-guided fuzzing, maximum-input memory measurements, side-channel analysis and independent external review. A valid copy of an older authenticated counter can be replayed. The file allocator assumes a single trusted, rollback-free state history. A system requiring automatic rollback detection needs an external monotonic authority or a different key lifecycle.
 
 * **Build.** Add OS key generation, durable per-key nonce allocation, HKDF and ChaCha streams through established implementations, domain-separated schedules, bounded framing, HMAC verification and transactional file I/O. Preserve the Phase 1 raw research entry point in Lab.
 * **Correctness and vectors.** Run RFC primitive vectors and F3; have an independent implementation reproduce the complete frame and traces. Include a one-grid control and a trace with hop count one. Exercise wrong keys, empty payload, original-byte header authentication, truncation at every boundary, overlong frames, invalid decoded digits under a valid tag, counter end, concurrent reservation, crash and rollback. Fuzz both untrusted framing and the verified decoder using test-signed synthetic frames.

@@ -1,6 +1,6 @@
 # Runes Core · candidate specification 0.3
 
-**Status — proposed for review.** This is a paper specification for an independent Rust research library. Numbers and wire assignments below are provisional. “Must” describes what two implementations of this candidate would have to do to agree. The companion review records decisions that need approval.
+**Experimental revision.** The Rust library implements the fixed 9×9 spatial construction and the authenticated byte profile below. Wire assignments are provisional. The companion review records outstanding decisions and evaluation work.
 
 ## 1. Objects and scope
 
@@ -37,6 +37,8 @@ Proposed research preset in field order is (9,9,3,1,8,1,1,4,3,255,0,0,0). G=1 gi
 ## 3. Keying and reproducible randomness
 
 Use OS cryptographic randomness for key generation. For controlled vectors, supply the listed public test key and nonce. For ordinary encryption use a key handle with a durable allocator. A proposed single-authority allocator persists the next unsigned 128-bit counter for each new key, initially zero, and emits its 16-byte little-endian value. Reserve and durably advance under an exclusive transaction before exposing a nonce or encrypting. Burn failed reservations, mark exhaustion after reserving the last value, and fail closed on rollback uncertainty. Writers sharing key bytes must share one authority or use distinct keys. Cloning key and allocator state, importing an old key with a reset counter and restoring an old backup break uniqueness. Require rotation or access to the original authoritative state on recovery. Decrypt needs only key bytes. Process-local counters and random draws alone do not satisfy strict uniqueness.
+
+The Rust file authority creates a new file exclusively for each newly generated key. Its 49-byte record contains a 16-byte little-endian next counter, a one-byte exhaustion flag, and HMAC-SHA-256 under the root key over ASCII(`RunesCore nonce authority v1`) followed by the first 17 record bytes. An exhausted record retains the maximum counter. Reservation locks the file, verifies its exact length, tag and state, writes the successor, and flushes it to storage before returning the reserved value. A file publication failure burns that reservation. This agreement covers cooperating writers in a trusted local directory. Restoring an older valid record passes authentication. Rotate the key if the storage history is uncertain.
 
 PRK = HKDF-Extract(salt=message nonce, IKM=key) with SHA-256. For an ASCII label L define K_L = HKDF-Expand(PRK, ASCII("RunesCore") || P || u8(byte length of L) || ASCII(L), 32). Exact case-sensitive labels for this revision are `grid`, `count`, `select`, `dir`, `dist`, `mac`. These are domain-separated pseudorandom keys. The construction assumes the supporting primitive properties and does not assert information-theoretic independence. [RFC 5869 §§2–3](https://www.rfc-editor.org/rfc/rfc5869#section-2)
 

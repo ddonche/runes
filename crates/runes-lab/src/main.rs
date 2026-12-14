@@ -57,6 +57,7 @@ fn canonical() -> Result<Grid, Error> {
 }
 
 fn check() -> Result<(), Box<dyn StdError>> {
+    runes_core::selftest()?;
     let bank = GridBank::new(vec![canonical()?])?;
     let mut checked = 0_u32;
     for direction in Direction::ALL {
@@ -212,7 +213,61 @@ fn main() -> Result<(), Box<dyn StdError>> {
         None | Some("check") => check()?,
         Some("analyze") => analyze()?,
         Some("bench") => bench()?,
-        _ => return Err("usage: runes-lab [check|analyze|bench]".into()),
+        Some("wire-bench") => wire_bench()?,
+        _ => return Err("usage: runes-lab [check|analyze|bench|wire-bench]".into()),
+    }
+    Ok(())
+}
+
+fn wire_bench() -> Result<(), Box<dyn StdError>> {
+    use runes_core::{decrypt, decrypt_file, encrypt, encrypt_file, generate_key, Configuration};
+    let dir = tempfile::tempdir()?;
+    let key = generate_key(dir.path().join("counter"))?;
+    let input = dir.path().join("input");
+    let sealed = dir.path().join("sealed");
+    let output = dir.path().join("output");
+    let c = Configuration::default();
+    let rounds = 8;
+    println!(
+        "preset=revision2-default samples={rounds} target={}-{}",
+        std::env::consts::ARCH,
+        std::env::consts::OS
+    );
+    println!(
+        "plain_bytes,frame_bytes,encrypt_us,decrypt_us,bad_tag_us,encrypt_file_us,decrypt_file_us"
+    );
+    for size in [0, 64, 4096] {
+        let plain = vec![42; size];
+        std::fs::write(&input, &plain)?;
+        let frame = encrypt(&plain, &key, &c)?;
+        let mut bad = frame.clone();
+        *bad.last_mut().unwrap() ^= 1;
+        let seal = timing(rounds, |_| {
+            black_box(encrypt(&plain, &key, &c).unwrap());
+        });
+        let open = timing(rounds, |_| {
+            black_box(decrypt(&frame, key.key_bytes()).unwrap());
+        });
+        let reject = timing(rounds, |_| {
+            assert_eq!(
+                decrypt(&bad, key.key_bytes()),
+                Err(Error::InvalidCiphertext)
+            );
+        });
+        let write = timing(rounds, |_| encrypt_file(&input, &sealed, &key, &c).unwrap());
+        let read = timing(rounds, |_| {
+            decrypt_file(&sealed, &output, key.key_bytes()).unwrap()
+        });
+        assert_eq!(std::fs::read(&output)?, plain);
+        println!(
+            "{size},{},{:.1},{:.1},{:.1},{:.1},{:.1}",
+            frame.len(),
+            seal / 1e3,
+            open / 1e3,
+            reject / 1e3,
+            write / 1e3,
+            read / 1e3
+        );
     }
     Ok(())
 }

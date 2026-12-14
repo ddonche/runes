@@ -40,6 +40,7 @@ pub struct ScheduleSeeds {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
 pub enum Cadence {
     Message,
     Round,

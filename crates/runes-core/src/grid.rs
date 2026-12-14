@@ -76,7 +76,7 @@ impl Grid {
         Self::from_cells(cells)
     }
 
-    fn from_cells(cells: [u8; CELLS]) -> Result<Self, Error> {
+    pub(crate) fn from_cells(cells: [u8; CELLS]) -> Result<Self, Error> {
         let mut positions = [u8::MAX; CELLS];
         for (index, &id) in cells.iter().enumerate() {
             let pos = &mut positions[usize::from(id)];
@@ -107,7 +107,7 @@ impl Grid {
         &self.cells
     }
 
-    fn apply(&self, symbol: Symbol, direction: Direction, distance: u32) -> Symbol {
+    pub(crate) fn apply(&self, symbol: Symbol, direction: Direction, distance: u32) -> Symbol {
         let index = i32::from(self.positions[usize::from(symbol.id())]);
         let side = SIDE as i32;
         let (x, y) = (index % side, index / side);

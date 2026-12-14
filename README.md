@@ -1,6 +1,6 @@
 # Runes
 
-Runes is an experimental spatial cipher implemented as an independent Rust library. Phase 1 provides a fixed 9×9 spatial engine and a companion research toolkit. Its output is unauthenticated. No security level has been established.
+Runes is an experimental spatial cipher implemented as an independent Rust library. Core provides the fixed 9×9 spatial engine, an authenticated binary frame, and byte and file APIs. Lab exposes the raw spatial construction for research. The confidentiality of the spatial cipher remains an open research question.
 
 ## Run the foundation
 
@@ -9,6 +9,7 @@ cargo test --locked --workspace
 cargo run --locked --release -p runes-lab -- check
 cargo run --locked --release -p runes-lab -- analyze
 cargo run --locked --release -p runes-lab -- bench
+cargo run --locked --release -p runes-lab -- wire-bench
 ```
 
 [Runes Core](crates/runes-core/src/lib.rs) includes a runnable Rust example using public fixture seeds. Use `GridBank::forward` and `inverse` for a single explicit path, or `Schedule::forward` and `inverse` for independent walks at each position. Grid construction accepts explicit rows, raw word tapes or a ChaCha20 seed. [Runes Lab](crates/runes-lab) checks flanking with a separate stepwise walker, enumerates one-hop cycles and endpoints, and times grid setup, schedule generation and each direction of transformation.
@@ -43,6 +44,10 @@ Locate each input symbol and follow the direction and distance assigned to that 
 
 One move on one grid suffices for the fundamental operation. Keyed profiles can vary the arrangement, direction, distance and number of hops for each position. Between grids, carry the current symbol ID and find it in the next arrangement. Each position has its own schedule, including repeated occurrences of the same input. Research claims must identify the profile and account for those separate schedules.
 
-## Where work resumes
+## Using the authenticated byte and file APIs
 
-Phase 2 requires review of the key and nonce lifecycle, authentication and the ciphertext format. Phase 1 accepts explicit research seeds for each role. F3 tests the scheduled spatial payload using independently derived fixture seeds. The authenticated frame remains a design vector. Runes Hash and Runes Protocol are outside these initial phases.
+Create a key with `generate_key(counter_path)` in a private local directory. Save the 32 bytes returned by `key.key_bytes()` in secret storage. For later encryption, reopen that same counter with `EncryptionKey::open(secret, counter_path)`. All encrypting processes for a key must use the same live counter on a filesystem that honors exclusive locks and durable flushes. Restoring a valid old counter can repeat nonces. Generate a fresh key and counter after a restore, a copy used for writing, or uncertainty about the last reservation. Other computers can decrypt with the key alone. For independent encryption on another computer, generate a separate key there.
+
+Use `encrypt(plaintext, &key, &Configuration::default())` and `decrypt(&frame, key.key_bytes())` for bytes. Use `encrypt_file(input, output, &key, &config)` and `decrypt_file(input, output, key.key_bytes())` for files. Each frame occupies exactly 94 bytes plus twice the plaintext length. The default configuration accepts up to 8 MiB of plaintext per frame. File operations buffer bounded inputs in memory and publish completed output by renaming a temporary file in the destination directory. Keep plaintext output directories private.
+
+The draft wire profile is available for evaluation. The [phase plan](specifications/review-and-plan.md) records the remaining durability, performance and independent review work. Runes Hash and Runes Protocol remain deferred.

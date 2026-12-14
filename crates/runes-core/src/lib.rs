@@ -1,5 +1,16 @@
-//! Phase 1 research primitives. Seeds are supplied by the caller for controlled
-//! experiments. The output of a spatial transform is unauthenticated.
+//! Experimental 9×9 Runes Core. The byte API authenticates the header and spatial payload.
+//! The following example uses a temporary nonce authority for a fresh key.
+//!
+//! ```
+//! use runes_core::{generate_key, encrypt, decrypt, Configuration};
+//! let directory = tempfile::tempdir()?;
+//! let key = generate_key(directory.path().join("counter"))?;
+//! let frame = encrypt(b"GOBLIN", &key, &Configuration::default())?;
+//! assert_eq!(decrypt(&frame, key.key_bytes())?, b"GOBLIN");
+//! # Ok::<(), Box<dyn std::error::Error>>(())
+//! ```
+//!
+//! Raw spatial primitives accept explicit research seeds and produce unauthenticated symbols.
 //!
 //! ```
 //! use runes_core::{decode_bytes, encode_bytes, Cadence, GridBank, Schedule, ScheduleSeeds};
@@ -14,8 +25,17 @@
 //! ```
 #![forbid(unsafe_code)]
 
+mod authority;
+mod files;
+mod frame;
 mod grid;
+mod profile;
 mod schedule;
+
+pub use authority::{generate_key, EncryptionKey};
+pub use files::{decrypt_file, encrypt_file};
+pub use frame::{decrypt, encrypt, selftest};
+pub use profile::{validate_configuration, Configuration};
 
 pub use grid::{Direction, Grid, GridBank, Hop};
 pub use schedule::{Cadence, Schedule, ScheduleSeeds};
@@ -42,11 +62,17 @@ pub enum Error {
     InvalidByteEncoding,
     SamplingExhausted,
     ResourceLimit,
+    InvalidConfiguration,
+    InvalidCiphertext,
+    NonceState,
+    NonceExhausted,
+    RandomSource,
+    FileIo,
 }
 
 impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "Runes spatial error: {self:?}")
+        write!(f, "Runes error: {self:?}")
     }
 }
 impl std::error::Error for Error {}

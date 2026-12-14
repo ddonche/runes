@@ -1,6 +1,6 @@
 # Runes Core · review vectors
 
-The active foundation fixtures F1–F3 below use the fixed 9×9 profile in [Core draft](core-draft.md). V0–V8 preserve the earlier design history and mathematical controls. The foundation wire decoder rejects older profile revisions and non-9×9 dimensions.
+The active foundation fixtures F1–F4 below use the fixed 9×9 profile in [Core draft](core-draft.md). V0–V8 preserve the earlier design history and mathematical controls. The foundation wire decoder rejects older profile revisions and non-9×9 dimensions.
 
 ## F1 · 9×9 symbol walks
 
@@ -41,7 +41,19 @@ Phase 2 candidate. Use public fixture key bytes 00 through 1f and nonce bytes 00
 | Payload | `4d2c0c3b` |
 | Tag | `e9b7997434989d0b3c41addc67dba64f14c6ffebe3408951ea7c872651396bc2` |
 
-Concatenate the three fields. Positions 0 and 1 start with the same ID and use different schedules. Independent reproduction from the published spec is a release gate.
+Concatenate the three fields. Positions 0 and 1 start with the same ID and use different schedules. Rust and a separate Python/OpenSSL implementation agree on this frame.
+
+## F4 · single grid, single hop
+
+Use the F3 key and nonce. Set G=1, distance=1, hop count=1, cadence=3 and cardinal direction mask 0x55. The input byte 41 hex (A) gives IDs 0 and 65. The first moves west to ID 11 and the second moves north to ID 50 on the same shuffled grid.
+
+| Frame part | Hex |
+|---|---|
+| Header | `52554e5301010100020009000000090000000100000001000000010000000101010355000000000102030405060708090a0b0c0d0e0f0200000000000000` |
+| Payload | `0b32` |
+| Tag | `f75b5bc0041b27790a1f7bf2983e7d83955bfc9025487aa16a4d697a34533b52` |
+
+Run `python crates/runes-lab/reference_frames.py` with OpenSSL on PATH, or supply its executable with `--openssl`. The script regenerates both vectors and prints each position's ordered (grid, direction bit index, distance, destination ID) trace using only the public fixture inputs.
 
 ## Historical vectors and reduced Lab controls
 
