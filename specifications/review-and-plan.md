@@ -65,6 +65,8 @@ Open evaluation work includes power-loss fault injection on supported filesystem
 
 ### Phase 3 · Reproducible Lab and reduced models
 
+The [end-to-end file trials](../research/system-trial.md) demonstrate an equal-length two-document confidentiality weakness for the current default. Replication used fresh keys on the same machine. The [position-prediction experiments](../research/position-prediction.md) isolate return probabilities and grid switching. An eight-grid comparison changes several controls at once. Further evaluation should isolate those controls on authenticated frames and independently reproduce the file results before considering a profile change.
+
 * **Build.** Add batch experiments, reduced key spaces and domains confined to Lab, differential tables, cycle/orbit enumeration, frequency and correlation reports, controlled ablations and reproducible benchmark manifests. Maintain a separate reference model with no shared scheduling or serialization helpers. Store fixtures in test-vectors, experiment descriptions and limitations in research, measurement procedures in benchmarks.
 * **Correctness and vectors.** Use F1–F3 as foundation regressions; keep reduced-domain fixtures inside Lab. Publish exact distributions for tiny enumerated controls and paired fresh/fixed-context datasets. Re-run with fixed public seeds on x86-64 and ARM64. Test that changing execution order, thread count and platform preserves outputs.
 * **Benchmarks.** Report queries/second, wall time, peak memory and dataset size alongside experiment parameters. Profile generator-only, raw motion, spatial plus HMAC and established authenticated encryption separately.

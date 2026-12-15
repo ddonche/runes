@@ -2,6 +2,8 @@
 
 Runes is an experimental spatial cipher implemented as an independent Rust library. Core provides the fixed 9×9 spatial engine, an authenticated binary frame, and byte and file APIs. Lab exposes the raw spatial construction for research. The confidentiality of the spatial cipher remains an open research question.
 
+**Known limitation of the current default.** In replicated end-to-end tests, an observer given two equal-length candidate files identified which was encrypted in 237/256 text challenges and 253/256 binary-image challenges. Each encryption used fresh nonce-derived secret grids and schedules. See the [full-system results](research/system-trial.md) for settings, uncertainty and the eight-grid comparison.
+
 ## Run the foundation
 
 ```sh
@@ -18,6 +20,8 @@ cargo run --locked --release -p runes-lab -- wire-bench
 
 | Document | What it contains |
 |---|---|
+| [End-to-end file trials](research/system-trial.md) | Complete byte and file API tests on secret-shuffled grids, two-document confidentiality measurements, and a fresh-key replication. |
+| [First position-prediction experiments](research/position-prediction.md) | Held-out endpoint results across five profiles, a fresh-key replication, paired hop and grid controls, and full-size file checks. |
 | [The Jacket Cipher](research/jacket-cipher/README.md) | The original grid photograph, transcription, memorized distance key, independent grid/key rotation and two verified examples. |
 | [Original design](specifications/original-design.txt) | The complete supplied design and technical addendum. |
 | [Runes Core draft](specifications/core-draft.md) | The corrected spatial primitive, deterministic parameter generation, encoding, proposed authenticated byte format and resource limits. |
