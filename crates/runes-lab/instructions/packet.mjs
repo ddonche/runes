@@ -21,11 +21,18 @@ export function sealMessage(program, endingCells, key, nonce) {
     checkCell(endingCells[i], capacity);
     endpoints.writeUInt32LE(endingCells[i], 4 + 4 * i);
   }
-  return sealInstructions(instructions, endpoints, key, nonce);
+  return {
+    encryptedInstructions: sealInstructions(instructions, endpoints, key, nonce),
+    runesCiphertext: endpoints,
+  };
 }
 
 export function openMessage(packet, key) {
-  const { instructions, endpoints } = openInstructions(packet, key);
+  const { encryptedInstructions, runesCiphertext: endpoints } = packet;
+  if (!Buffer.isBuffer(encryptedInstructions) || !Buffer.isBuffer(endpoints)) {
+    throw new Error('expected encryptedInstructions and runesCiphertext');
+  }
+  const instructions = openInstructions(encryptedInstructions, endpoints, key);
   const program = fromBinary(instructions);
   const capacity = program.dims.reduce((a, b) => a * b, 1);
   const endingCells = new Uint32Array(endpoints.readUInt32LE(0));

@@ -8,10 +8,10 @@
 |---|---|
 | Resolve | Instruction sources and symbol count → starting location and ordered (grid if applicable, direction, distance) moves for each position |
 | Serialize | Instruction description ↔ text or canonical binary |
-| Seal a message | Instruction bytes and ordered endpoints, protection key and nonce → encrypted, authenticated packet. Opening recovers both private fields. |
+| Protect, if selected | Instruction bytes, protection key, nonce and ordered endpoints → authenticated envelope; verification recovers the same bytes |
 | Walk | Layout, starting cell and moves → ending cell; layout, ending cell and inverse moves → starting cell |
 
-A caller can supply explicit moves directly to the walker. Only the resolver interprets sequence rules. Only the codec knows the text and binary formats. The message API always seals the instructions and endpoints together. The protection adapter handles bytes. In the Rust foundation, the explicit-hop interface already accepts a caller-supplied grid bank and path. The region plan defines its continuous-coordinate counterpart. [Core movement](core-draft.md#5-motion-and-the-inter-grid-map) · [Region geometry](region-msc-plan.md#r1-a-region-that-can-be-inverted-by-hand)
+A caller can supply explicit moves directly to the walker. Only the resolver interprets sequence rules. Only the codec knows the text and binary formats. The optional protection adapter handles bytes. In the Rust foundation, the explicit-hop interface already accepts a caller-supplied grid bank and path. The region plan defines its continuous-coordinate counterpart. [Core movement](core-draft.md#5-motion-and-the-inter-grid-map) · [Region geometry](region-msc-plan.md#r1-a-region-that-can-be-inverted-by-hand)
 
 ## Human-readable form
 
@@ -80,17 +80,22 @@ All dimensions are positive. Version 1 admits up to 65,536 cells per grid, 4,096
 
 **Endpoint check.** Using the example seed and plaintext spatial IDs 0 and 1 (A and B), the starts are cells 65 and 50. Applying the first two resolved walks gives ending cells **69 and 42**, holding IDs 50 and 48. Reversing from those cells gives IDs 0 and 1 again. Cell numbers here are zero-based row-major indices. The text and binary codecs resolve the [same fixture](../crates/runes-lab/instructions/example.walks) consumed by the Rust spatial test.
 
-## Encrypted notation messages
+## Optional instruction protection
 
-The Runes Lab notation-message API exposes `sealMessage(program, endingCells, key, nonce)` and `openMessage(packet, key)`. Store or transmit the single packet returned by the sealer. Opening returns the instruction program and ordered ending cells after authentication. The clear RINS text and binary codecs serve local authoring and controlled research.
+The notation-message API `sealMessage(program, endingCells, key, nonce)` returns two byte components:
 
-* **Private body:** u32LE(instruction byte length) || canonical RINS binary || u32LE(endpoint count) || one u32LE cell index per position. This encrypts grid seeds, movement rules, endpoint count, order and coordinates. For cell (x,y) in region r the index is (rH+y)W+x. The instruction limit is 8 MiB and the endpoint limit is 2²⁶. The message API validates each index against its decoded layout.
-* **Envelope:** ASCII `RIPA` || byte 2 || 12-byte nonce || ciphertext of the private body || 16-byte tag. Use IETF ChaCha20-Poly1305 with the first 17 bytes as associated data. A dedicated 32-byte packet key and a nonce unique across all uses of that key are required. The caller owns nonce allocation. The format, nonce, tag and overall packet length are visible. The exact endpoint count can be inferred from packet length if the instruction length is already known.
-* **Version handling:** The protected opener accepts version 2 only. The version 1 experiment authenticated an external endpoint list in cleartext. Its specification is archived with its original commit. [Version 1 record](https://github.com/ddonche/runes/blob/d12490f/specifications/instruction-notation.md#optional-instruction-protection) · [RFC 8439 §2.8](https://www.rfc-editor.org/rfc/rfc8439#section-2.8)
+| Component | Contents |
+|---|---|
+| `encryptedInstructions` | RIPA v1 envelope: ASCII `RIPA`, byte 1, 12-byte nonce, ChaCha20-encrypted canonical RINS instructions, 16-byte Poly1305 tag. |
+| `runesCiphertext` | Runes spatial output: u32LE(count) followed by one u32LE ending-cell index per position, in message order. For cell (x,y) in region r, the index is (rH+y)W+x. |
+
+Use IETF ChaCha20-Poly1305 with a dedicated 32-byte instruction key and a caller-allocated nonce unique under that key. The AEAD plaintext is exactly the serialized instruction set. The five-byte RIPA header followed by the exact `runesCiphertext` bytes forms the associated data. This binds the ordered spatial output to its instructions while preserving the Runes ciphertext byte for byte. [RFC 8439 §2.8](https://www.rfc-editor.org/rfc/rfc8439#section-2.8)
+
+Store or transmit both components. `openMessage({encryptedInstructions, runesCiphertext}, key)` verifies their binding, recovers the program and validates its ending cells (up to 2²⁶ entries). Spatial decryption starts at each recorded cell and reverses the resolved walk to recover the input symbol. The withdrawn RIPA v2 whole-payload envelope is rejected.
 
 ## Conformance checks
 
-The dependency-free Node Lab reference provides a codec, a resolver and a sealed-message API. Tests cover the notation vector, generated draws, reused sources, cross-symbol list advancement, switching across regions, invalid encodings, a v2 packet vector, endpoint recovery, and rejection of tampering, truncation and wrong keys. It can drive explicit-move experiments without adding parsing or key handling to the spatial engine. [Lab reference and example](../crates/runes-lab/instructions)
+The dependency-free Node Lab reference provides a codec, a resolver and an optional protection adapter in separate modules. It tests the literal binary vector, generated draws, reused sources, cross-symbol list advancement, switching across regions, invalid encodings, and protection against endpoint reordering or modified packets. It can drive explicit-move experiments without adding parsing or key handling to the spatial engine. [Lab reference and example](../crates/runes-lab/instructions)
 
 ```sh
 node --test crates/runes-lab/instructions/notation.test.mjs
