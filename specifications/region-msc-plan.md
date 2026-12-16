@@ -61,19 +61,43 @@ For any preceding cell (x,y) and target (s,t), exactly one pair satisfies U=(sâˆ
 
 Enumerate all WH starts and WH offset pairs on toy layouts, rectangles and the 27Ã—27 example, including full wraps and inverse checks. Compare four arms on matched prefixes: ordinary single-grid hops, the same hops plus finish, region-only hops, and region hops plus finish. Include a finish-only control to measure how much endpoint uniformity the finish supplies by itself. Run the file observer and measure extra bytes, processing time and peak memory. An independently shuffled layout between the two axes can reduce destination support, as the existing transpose counterexample shows.
 
-## R4. Reversible symbolic encoding
+## R4. Reversible pre-encryption symbolic transformation passes
 
-Keep exact original bytes as the decoding target. In Lab, begin with a versioned table whose token values are literal byte strings, including `sh`, `th`, `ch`, `ng`, `str` and `spr`. Include a reversible literal-byte escape for all 256 values. A token code can occupy several base-81 digits. The physical region's cell count is independent of the number of display glyphs.
+Runes Lab will study an optional sequence of reversible passes between the original input bytes and spatial encryption. The objective is to disrupt predictable alignment between source characters or byte spans and the positions that receive spatial movement schedules. A pass can merge a sequence, vary its representation, or insert positions with no corresponding source byte. A length-preserving or expanding transformation can serve this objective. Compression ratio and resistance to a particular observer are separate measurements.
 
-| Experiment | Definition to freeze | First negative and correctness tests |
+### Processing order and reversibility
+
+1. Begin with literal tokens representing the exact input bytes. Apply the configured passes in order. Each pass consumes the previous pass's token stream. Its inverse must recover that precise stream for every permitted encoding choice.
+2. Serialize the final internal token IDs into a uniquely decodable sequence of spatial symbols. A token may require several radix-81 digits. The token vocabulary, the spatial alphabet and the glyphs used to display a complete frame have separately specified mappings. Assign each resulting spatial position its own movement schedule.
+3. On opening, verify the authenticated frame, reverse the spatial movements, parse the internal token stream, and undo the passes in reverse order. Only then emit the recovered bytes. For every input byte string and every allowed set of pass choices, the output must equal the original byte for byte.
+
+Use configurable, versioned dictionaries. Initial entries may include `str`, `spr`, `sh`, `th`, `ch`, `dr`, `ing`, `er`, `es` and `ng`. First-pass entries match exact byte sequences. Later-pass entries can match sequences of earlier token IDs. Each replacement carries an unambiguous expansion in its own pass's vocabulary. Preserve a literal path for all 256 byte values, including NUL and invalid UTF-8. Case, whitespace and normalization-sensitive text retain their original bytes.
+
+### Experiments
+
+| Mechanism | Forward choice | Inverse and first check |
 |---|---|---|
-| Fixed segmentation | Match exact bytes, define longest-match and deterministic tie order. Bind table revision. | Overlaps, truncated escape, NUL, invalid UTF-8, leading zeros, whitespace, empty input |
-| Variable segmentation | Choose among valid parses using a separate domain. Decode the actual emitted codes by expanding their literals. | All parses recover identical bytes; no decoder guess about segmentation |
-| Multiple representations | Give each alias an unambiguous code and one decoded value. Freeze code boundaries and probabilities. | Exercise each alias, reject unknown codes, measure frequency and size |
-| Dummies | Reserve a typed code with an explicit inverse that drops only that code. | Adjacent dummies, dummy-only stream where permitted, genuine literal identical to display text |
-| Padding | Define units and bucket policy. Authenticate the original length or use a uniquely reversible terminator grammar. | Empty/exact-boundary/one-over lengths, malformed counts, modified metadata, expansion caps |
+| Fixed sequence substitution | Scan left to right, choose the longest eligible entry, and use a declared tie order. Emit an unmatched byte literally. | Expand each replacement to its exact input sequence. Test overlapping entries and incomplete matches at end of input. |
+| Pseudorandom substitution selection | At each eligible match under the fixed scan policy, use a keyed draw to accept it or emit the next literal and advance one byte. Record the acceptance probability in the profile. | The emitted token identifies the decision. Test acceptance probabilities zero and one as controls. |
+| Variable tokenization | At each boundary, choose among eligible segment lengths, including a literal. The same plaintext can then follow different valid parses across fresh nonces. | Expand the parse actually encoded. Freeze two fixtures with identical source bytes and different boundaries. |
+| Multiple representations | With boundaries fixed, choose among distinct alias IDs for one sequence. Specify their selection weights. | Every alias expands to the same prior-pass sequence. Exercise each alias and count its frequency. |
+| Multiple passes | Compose ordered, versioned transformations with distinct pass IDs. A later pass can replace a sequence containing earlier replacements. | Invert the last pass first. Verify intermediate token streams as well as the final bytes. |
+| Dummy insertion | Insert typed dummy tokens at selected positions, including boundaries. A literal and a dummy have distinct codes. | Remove only the inserting pass's dummy tokens. Test adjacent dummies, empty input and genuine literal data resembling a control code. |
+| Padding | Pad to a declared bucket in a specified unit. Encode the exact removable extent unambiguously inside the authenticated format. | Remove exactly that extent. Test exact boundaries, one unit over, malformed counts and resulting public lengths. |
 
-Test each independently using matched messages and fixed spatial settings. First verify decode(encode(bytes))=bytes, then measure visible lengths, length leakage, token frequency, throughput and authentication behavior. Measure complete-frame transport in both glyphs and bytes. Only after these results compare combinations with regions or the finish. Approval is needed for dictionary provenance, code allocation, escape grammar, buffer ceilings, and the first interoperable representation.
+**Worked pass-order fixture.** The six ASCII bytes `string` can become `[STR, ING]` in pass 1. Pass 2 can replace that exact pair with `[T]`. On opening, `T` expands first to `[STR, ING]` and then to the six bytes. An alternate pass-1 parse is `[literal(s), literal(t), literal(r), ING]`; the same pass-2 rule leaves that sequence intact. These names denote internal IDs. The number of spatial positions follows from their serialization.
+
+Bind the dictionary digest, pass order, grammars and choice policies to the authenticated profile. Derive separate pseudorandom streams by pass index and purpose for eligibility, segmentation, aliases, dummies and padding. Pin keys and nonces only in synthetic fixtures. Bound pass count and expansion at each inverse stage. Reject unknown IDs, ambiguous framing, truncated escapes and expansion beyond those bounds before releasing any plaintext.
+
+### Evaluation and approval
+
+Use the existing two-base-81-digits-per-byte codec as the control. Test each mechanism alone where possible, then named combinations such as variable segmentation plus aliases, two ordered substitutions, and dummies plus padding. For comparisons, hold the input corpus, spatial profile and observation budget fixed. Use fresh nonces for ordinary encryption trials. Keep paired synthetic traces for isolating individual effects.
+
+* **Alignment.** Trace each source byte span through pass boundaries to the spatial positions it supplies. Record positions per span, spans merged, positions introduced by dummies or padding, and how often repeated plaintext retains the same boundaries across encodings.
+* **Frequencies and distinguishability.** Measure internal token frequencies and visible ciphertext-symbol frequencies separately. Repeat the published two-document test using only information available to the observer. Compare length-only guessing with full-frame guessing and report accuracy on equal-observed-length pairs where available. Keep the alignment traces private to the evaluator.
+* **Length and cost.** Record token counts, spatial positions, full-frame bytes and rendered glyphs per input byte. Report length distributions for repeated messages, expansion on binary data, encode/decode throughput, latency and peak memory. A favorable frequency histogram or compression ratio alone supplies no confidentiality finding.
+
+Approve dictionary provenance, token serialization, pass limits, expansion bounds and the first experimental profile before implementation. Require independent byte-level vectors, malformed-stream tests and exact round trips on arbitrary binary input before evaluating combinations.
 
 ## R5. Manually Scalable Cryptography as a proposed classification
 
