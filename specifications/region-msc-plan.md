@@ -36,6 +36,28 @@ Propose one independent shuffle per grid address using the existing unbiased shu
 
 **Display and endpoint decision.** A single glyph from the 81-character repertoire carries 81 possible values. Arbitrary endpoints in a 729-cell region require 729. A simple Lab representation is a fixed-width cell index or the grid/ID pair. For display, two such cell indices can be packed into three base-81 glyphs since 729²=81³. Specify grouping, authenticated count, canonical remainder for odd lengths, invalid values and header/tag transport before adopting a text format. Report final glyphs and UTF-8 bytes per input byte, including metadata. Exact coordinates expose public spatial information. A grid/ID pair exposes the grid index and glyph directly. Record what the observer actually receives for each representation.
 
+### Proposed walk notation
+
+To encrypt one symbol, locate it in the specified starting grid, follow its instructions and write its ending cell. To decrypt it, rebuild the layout, start at that ending cell and undo the hops last to first. Read the symbol at the cell you reach. The endpoint already identifies the ending grid. The starting-grid setting selects an occurrence during encryption and can serve as a check after reversal.
+
+Here is one proposed spelling of the designer's repeating schedule. `demo` names a shared layout definition containing the shuffle version and the seed for each grid. An instruction packet can supply that definition inline or refer to an agreed copy.
+
+```text
+layout = demo
+grids = [A1 A2 A3 / B1 B2 B3 / C1 C2 C3]    # each grid is 9x9
+movement = continuous
+start = A1
+hops = repeat(7,3,4,1,2)
+direction = repeat(1,2,5,4,6,3,7,8)
+distance = repeat(1,17,2,5,500)
+```
+
+For this notation, 1 through 8 mean N, NE, E, SE, S, SW, W, NW. Start each list at its first entry for a new message. Read one hop count and starting grid per spatial input symbol. Read one direction and distance per hop, carrying those two cursors across symbol boundaries. A constant repeats indefinitely. A named sequence such as `K = repeat(7,3,4,1,2)` can supply several fields, each indexed at that field's cadence. A profile can also name a deterministic generator and its parameters. The layout definition specifies the movement mode: continuous movement crosses seams as it walks; in the existing grid-switching mode a per-hop `grid` sequence selects the arrangement and the current symbol is located in it before moving. The inverse uses those same grid selections in reverse order.
+
+The first symbol gets `N1 NE17 S2 SE5 SW500 E1 W17`. The next gets `NW2 N5 NE500`. For a coordinate check, suppose the first input symbol occupies `A1(8,4)`, using zero-based local (column,row). Its seven hops on the continuous region end at `B3(3,4)`, global (21,13). Record that one cell. Starting there, `E17 W1 NE500 NW5 N2 SW17 S1` returns to `A1(8,4)`. Grid seeds determine which symbol is read there.
+
+For a future protected packet, serialize the shared instructions once, followed by one endpoint per position or an authenticated reference to the endpoint list. A candidate is ChaCha20-Poly1305 with a dedicated key and a unique nonce per packet. Encrypt the instruction bytes and bind the version, layout reference and ordered endpoints to the same authentication tag, either as encrypted fields or associated data for fields intended to be public. This is a proposed transport for the shorthand. The historical spatial-only experiments retain their own profile identities. [RFC 8439 §2.8](https://www.rfc-editor.org/rfc/rfc8439#section-2.8)
+
 ## R2. Separate four measurements
 
 For each position let S and T be the start and end cells and let a(c) give the symbol in cell c. Save evaluator-only traces alongside public challenge records using synthetic fixtures. Score:
