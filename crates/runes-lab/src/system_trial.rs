@@ -9,7 +9,7 @@ use std::{
     path::Path,
 };
 
-fn text_pair() -> [Vec<u8>; 2] {
+pub(super) fn text_pair() -> [Vec<u8>; 2] {
     let a = "Shift handover — Monday\r\nThe blue crate arrived at the north depot this morning. Please send the inventory sheet to Maya before noon.\r\n";
     let b = "Kitchen notes — Friday\r\nThe soup needs fresh herbs and a little more salt. Please leave the bread covered until the evening service.\r\n";
     let len = a.len().max(b.len());
@@ -20,7 +20,7 @@ fn text_pair() -> [Vec<u8>; 2] {
     })
 }
 
-fn image_pair() -> [Vec<u8>; 2] {
+pub(super) fn image_pair() -> [Vec<u8>; 2] {
     // Two 16x16 binary grayscale images with the same PGM header.
     [false, true].map(|vertical| {
         let mut bytes = b"P5\n16 16\n255\n".to_vec();
@@ -35,7 +35,10 @@ fn image_pair() -> [Vec<u8>; 2] {
 
 // The observer sees the public frame and the two possible documents.
 fn matches(frame: &[u8], candidates: &[Vec<u8>; 2]) -> [usize; 2] {
-    let payload = &frame[62..frame.len() - 32];
+    payload_matches(&frame[62..frame.len() - 32], candidates)
+}
+
+pub(super) fn payload_matches(payload: &[u8], candidates: &[Vec<u8>; 2]) -> [usize; 2] {
     std::array::from_fn(|index| {
         let digits = candidates[index]
             .iter()

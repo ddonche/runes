@@ -1,5 +1,7 @@
 //! Research checks and timing controls for the fixed 9×9 foundation.
+mod cardinal_finish;
 mod prediction;
+mod profile_trial;
 mod system_trial;
 use runes_core::{
     Cadence, Direction, Error, Grid, GridBank, Hop, Schedule, ScheduleSeeds, Symbol, CELLS,
@@ -217,6 +219,10 @@ fn main() -> Result<(), Box<dyn StdError>> {
         Some("bench") => bench()?,
         Some("wire-bench") => wire_bench()?,
         Some("paired-walks") => prediction::paired_walks()?,
+        Some("profile-trial") => {
+            let path = std::env::args_os().nth(2).ok_or("supply a new output CSV path")?;
+            profile_trial::run(std::path::Path::new(&path))?;
+        }
         Some("system-trial") => {
             let path = std::env::args_os().nth(2).ok_or("supply a new output CSV path")?;
             system_trial::run(std::path::Path::new(&path))?;
@@ -229,7 +235,7 @@ fn main() -> Result<(), Box<dyn StdError>> {
         }
         _ => {
             return Err(
-                "usage: runes-lab [check|analyze|bench|wire-bench|paired-walks|sample-predictions OUTPUT.csv|system-trial OUTPUT.csv]"
+                "usage: runes-lab [check|analyze|bench|wire-bench|paired-walks|sample-predictions OUTPUT.csv|system-trial OUTPUT.csv|profile-trial OUTPUT.csv]"
                     .into(),
             )
         }
