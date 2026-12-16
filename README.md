@@ -20,6 +20,8 @@ cargo run --locked --release -p runes-lab -- wire-bench
 
 | Document | What it contains |
 |---|---|
+| [Continuous regions and MSC proposal](specifications/region-msc-plan.md) | Review plan for region geometry, reversible endpoints, bias measurements, orthogonal hops, symbolic encoding and the proposed classification. |
+| [One-setting and cardinal-finish trials](research/profile-trial.md) | Paired full-file results, exact endpoint analysis, an independent vector and replay commands for the separate Lab experiment. |
 | [End-to-end file trials](research/system-trial.md) | Complete byte and file API tests on secret-shuffled grids, two-document confidentiality measurements, and a fresh-key replication. |
 | [First position-prediction experiments](research/position-prediction.md) | Held-out endpoint results across five profiles, a fresh-key replication, paired hop and grid controls, and full-size file checks. |
 | [The Jacket Cipher](research/jacket-cipher/README.md) | The original grid photograph, transcription, memorized distance key, independent grid/key rotation and two verified examples. |
