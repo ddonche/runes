@@ -38,6 +38,8 @@ Propose one independent shuffle per grid address using the existing unbiased shu
 
 ### Proposed walk notation
 
+The versioned [instruction notation](instruction-notation.md) gives the text and binary grammars, sequence indexing, and optional protection envelope. The shorthand below illustrates the original design discussion.
+
 To encrypt one symbol, locate it in the specified starting grid, follow its instructions and write its ending cell. To decrypt it, rebuild the layout, start at that ending cell and undo the hops last to first. Read the symbol at the cell you reach. The endpoint already identifies the ending grid. The starting-grid setting selects an occurrence during encryption and can serve as a check after reversal.
 
 Here is one proposed spelling of the designer's repeating schedule. `demo` names a shared layout definition containing the shuffle version and the seed for each grid. An instruction packet can supply that definition inline or refer to an agreed copy.

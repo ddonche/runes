@@ -1,0 +1,13 @@
+RINS/1
+layout continuous 9 9 1 1 1
+seed 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f
+seq Z fixed 0
+seq K repeat 7 3 4 1 2
+seq D repeat 1 2 5 4 6 3 7 8
+seq L repeat 1 17 2 5 500
+region Z
+start Z
+hops K
+select -
+direction D
+distance L
