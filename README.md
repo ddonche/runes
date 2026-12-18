@@ -2,6 +2,20 @@
 
 Runes is an experimental spatial cipher implemented as an independent Rust library. The [integrated Core API](crates/runes-core/src/runes/mod.rs) encrypts arbitrary bytes into one authenticated string. Decryption needs the string and the shared 32-byte key. The confidentiality of the spatial construction remains an open research question.
 
+## Standalone command line
+
+[Download Runes for Windows x64](dist/runes-windows-x86_64.zip) · [CLI guide and configuration examples](crates/runes-cli/CLI.md)
+
+Extract the ZIP and open PowerShell in the extracted folder. The executable contains the integrated Rust Core and English dictionary. Keep the generated key to open future messages.
+
+```powershell
+.\runes.exe keygen -o shared.key
+.\runes.exe encrypt -k shared.key --text 'GOBLIN' -o note.runes
+.\runes.exe decrypt -k shared.key -i note.runes
+```
+
+Build from source with `cargo build --locked --release -p runes-cli`. On Windows, `pwsh -File crates/runes-cli/package-windows.ps1` builds the standalone x64 executable with the static C runtime and writes the ZIP to `target/`. Run the separate-process checks with `cargo test --locked -p runes-cli`.
+
 ## Use Runes Core
 
 Run the [example](crates/runes-core/examples/runes.rs) from the repository root. It generates a temporary key, prints one ciphertext, opens it and checks the original bytes.

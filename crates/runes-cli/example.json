@@ -1,0 +1,10 @@
+{
+  "grid": "9x9",
+  "region": "2x3",
+  "regions": 2,
+  "start": "auto",
+  "hops": "7,3,4,1,2",
+  "directions": "N,NE,E,SE,S,SW,W,NW",
+  "distances": "1,17,2,5,500",
+  "passes": ["english", "representations:16", "dummies:8", "pad:32"]
+}
