@@ -87,7 +87,9 @@ Enumerate all WH starts and WH offset pairs on toy layouts, rectangles and the 2
 
 ## R4. Reversible pre-encryption symbolic transformation passes
 
-Runes Lab will study an optional sequence of reversible passes between the original input bytes and spatial encryption. The objective is to disrupt predictable alignment between source characters or byte spans and the positions that receive spatial movement schedules. A pass can merge a sequence, vary its representation, or insert positions with no corresponding source byte. A length-preserving or expanding transformation can serve this objective. Compression ratio and resistance to a particular observer are separate measurements.
+Runes Lab studies optional reversible passes between the original input bytes and spatial encryption. [KIC Candidate B](kic-b.md) exercises fixed sequence substitution and multiple symbolic representations individually and together. [First measurements](../research/kic-comparison.md)
+
+The objective is to disrupt predictable alignment between source characters or byte spans and the positions that receive spatial movement schedules. A pass can merge a sequence, vary its representation, or insert positions with no corresponding source byte. A length-preserving or expanding transformation can serve this objective. Compression ratio and resistance to a particular observer are separate measurements.
 
 ### Processing order and reversibility
 

@@ -6,13 +6,16 @@ import { decryptProgram, encryptProgram } from './protect.mjs';
 import { spatial } from './spatial.mjs';
 
 export function trialProgram(random = randomBytes) {
-  const seed = () => random(32).toString('hex');
-  const generated = (lo, hi) => ({kind: 'gen', values: [lo, hi], seed: seed()});
+  return trialProfile(() => random(32).toString('hex'));
+}
+
+export function trialProfile(seed) {
+  const generated = (role, lo, hi) => ({kind: 'gen', values: [lo, hi], seed: seed(role)});
   return {
-    mode: 'switch', dims: [9, 9, 3, 1, 1], seeds: [seed(), seed(), seed()],
+    mode: 'switch', dims: [9, 9, 3, 1, 1], seeds: [seed('grid/0'), seed('grid/1'), seed('grid/2')],
     sources: [
-      {kind: 'fixed', values: [0]}, generated(0, 2), generated(1, 4),
-      generated(0, 2), generated(1, 8), generated(1, 0xffffffff),
+      {kind: 'fixed', values: [0]}, generated('start', 0, 2), generated('count', 1, 4),
+      generated('select', 0, 2), generated('direction', 1, 8), generated('distance', 1, 0xffffffff),
     ],
     use: [0, 1, 2, 3, 4, 5],
   };

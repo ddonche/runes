@@ -1,8 +1,8 @@
-// KIC candidate A. The placement and representation are provisional Lab choices.
+// Shared provisional KIC placement. A carries a length, B uses a fixed record.
 import { createHmac, hkdfSync } from 'node:crypto';
 
 export const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!#$%&*+-=?@§£¥ÆØÞæø';
-const domain = 'RunesLab/KIC-A/';
+const candidateA = {domain: 'RunesLab/KIC-A/'};
 const saltBytes = 19;
 const maxGlyphs = 2 ** 21;
 const blockWidths = Array.from({length: 20}, (_, bytes) => {
@@ -54,16 +54,16 @@ export function unpack(digits, size) {
   return bytes;
 }
 
-export function derive(key, salt, role) {
-  if (!Buffer.isBuffer(key) || key.length !== 32 || salt.length !== saltBytes) {
+export function derive(key, salt, role, profile = candidateA) {
+  if (!Buffer.isBuffer(key) || key.length !== 32 || !Buffer.isBuffer(salt) || salt.length !== saltBytes) {
     throw new Error('invalid key or salt');
   }
-  return Buffer.from(hkdfSync('sha256', key, salt, domain + role, 32));
+  return Buffer.from(hkdfSync('sha256', key, salt, profile.domain + role, 32));
 }
 
-// A lazy partial Fisher-Yates shuffle. The first four draws locate the length.
-function positions(key, salt, size) {
-  const placementKey = derive(key, salt, 'placement');
+// A lazy partial Fisher-Yates shuffle.
+function positions(key, salt, size, profile) {
+  const placementKey = derive(key, salt, 'placement', profile);
   const address = Buffer.alloc(8);
   address.writeUInt32LE(size);
   const pool = Uint32Array.from({length: size}, (_, i) => i);
@@ -95,12 +95,15 @@ export function lengthField(size) {
   return field;
 }
 
-export function embed(key, salt, protectedProgram, cells) {
-  const size = 4 + width(protectedProgram.length) + cells.length;
+export function embed(key, salt, protectedProgram, cells, profile = candidateA) {
+  if (profile.fixedSize && profile.fixedSize !== protectedProgram.length) throw new Error('wrong record size');
+  const size = (profile.fixedSize ? 0 : 4) + width(protectedProgram.length) + cells.length;
   if (size + 24 > maxGlyphs) throw new Error('KIC trial message too large');
-  const next = positions(key, salt, size);
+  const next = positions(key, salt, size, profile);
   const body = Buffer.alloc(size, 255);
-  for (const digit of pack(lengthField(protectedProgram.length))) body[next()] = digit;
+  if (!profile.fixedSize) {
+    for (const digit of pack(lengthField(protectedProgram.length))) body[next()] = digit;
+  }
   for (const digit of pack(protectedProgram)) body[next()] = digit;
   let cursor = 0;
   for (let i = 0; i < size; i++) {
@@ -110,7 +113,7 @@ export function embed(key, salt, protectedProgram, cells) {
 }
 
 // Extraction alone does not authenticate. Only the Lab evaluator uses the slot labels.
-export function extract(key, message) {
+export function extract(key, message, profile = candidateA) {
   if (typeof message !== 'string' || message.length > maxGlyphs || message.length < 28) {
     throw new Error('invalid message size');
   }
@@ -122,7 +125,7 @@ export function extract(key, message) {
   }
   const salt = unpack(digits.subarray(0, 24), saltBytes);
   const body = digits.subarray(24);
-  const next = positions(key, salt, body.length);
+  const next = positions(key, salt, body.length, profile);
   const labels = Buffer.alloc(body.length);
   function take(count, label) {
     const result = Buffer.alloc(count);
@@ -133,9 +136,9 @@ export function extract(key, message) {
     }
     return result;
   }
-  const size = unpack(take(4, 2), 3).readUIntLE(0, 3);
+  const size = profile.fixedSize ?? unpack(take(4, 2), 3).readUIntLE(0, 3);
   const n = width(size);
-  const count = body.length - 4 - n;
+  const count = body.length - (profile.fixedSize ? 0 : 4) - n;
   if (size < 17 || count < 0 || count > 2 ** 20 || count % 2) throw new Error('invalid layout');
   const protectedProgram = unpack(take(n, 1), size);
   const cells = Buffer.alloc(count);

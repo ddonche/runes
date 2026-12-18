@@ -18,9 +18,11 @@ fn word(input: &mut impl Read) -> io::Result<u32> {
 
 pub(super) fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut input = io::stdin().lock();
-    let inverse = match byte(&mut input)? {
-        0 => false,
-        1 => true,
+    let (inverse, raw_digits) = match byte(&mut input)? {
+        0 => (false, false),
+        1 => (true, false),
+        2 => (false, true),
+        3 => (true, true),
         _ => return Err(Error::InvalidConfiguration.into()),
     };
     let grid_count = usize::from(byte(&mut input)?);
@@ -35,10 +37,22 @@ pub(super) fn run() -> Result<(), Box<dyn std::error::Error>> {
         grids.push(Grid::from_seed(&seed, 0)?);
     }
     let bank = GridBank::new(grids.clone())?;
-    let mut data = vec![0; if inverse { count } else { count / 2 }];
+    let mut data = vec![
+        0;
+        if inverse || raw_digits {
+            count
+        } else {
+            count / 2
+        }
+    ];
     input.read_exact(&mut data)?;
     let mut symbols = if inverse {
         Vec::with_capacity(count)
+    } else if raw_digits {
+        data.iter()
+            .copied()
+            .map(Symbol::from_id)
+            .collect::<Result<_, _>>()?
     } else {
         encode_bytes(&data)?
     };
@@ -95,7 +109,9 @@ pub(super) fn run() -> Result<(), Box<dyn std::error::Error>> {
     if input.read(&mut [0])? != 0 {
         return Err(Error::InvalidConfiguration.into());
     }
-    let output = if inverse {
+    let output = if inverse && raw_digits {
+        symbols.into_iter().map(Symbol::id).collect()
+    } else if inverse {
         decode_bytes(&symbols)?
     } else {
         cells

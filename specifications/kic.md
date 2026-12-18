@@ -1,6 +1,6 @@
 # Runes Key-in-Cipher
 
-**Lab candidate A, pending review.** One encryption returns one continuous string. Decryption takes that string and a shared 32-byte secret key. The message carries every grid seed, sequence definition and binding needed to reconstruct the spatial walks. The key itself stays with the participants. The placement algorithm and serialization below are experimental choices awaiting approval.
+**Candidate A, approved as the Lab research reference.** One encryption returns one continuous string. Decryption takes that string and a shared 32-byte secret key. The message carries every grid seed, sequence definition and binding needed to reconstruct the spatial walks. The key itself stays with the participants. The placement algorithm and serialization below are experimental choices awaiting approval. [Candidate B](kic-b.md) studies compact instructions alongside this reference. [Comparison](../research/kic-comparison.md)
 
 ## How the message works
 

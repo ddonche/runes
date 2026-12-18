@@ -30,7 +30,9 @@ console.log(message);
 console.log(decrypt(message, key).toString()); // GOBLIN
 ```
 
-Runes performs the spatial encryption. ChaCha20-Poly1305 encrypts the instructions and authenticates the ordered spatial output. The Lab candidate scatters the protected instructions through one string. Placement and serialization await approval. The existing Core revision 2 file API uses its own research format. [KIC proposal and measurements](specifications/kic.md)
+Runes performs the spatial encryption. ChaCha20-Poly1305 encrypts the instructions and authenticates the ordered spatial output. Both Lab candidates scatter the protected instructions through one string. The example uses [Candidate A](specifications/kic.md), the full-program reference. The existing Core revision 2 file API uses its own research format.
+
+To try [Candidate B](specifications/kic-b.md), import from `./crates/runes-lab/instructions/kic-b.mjs` instead. Its optional third encryption argument selects `identity`, `dictionary`, `aliases` or `combined`. Decryption takes the same two arguments for every mode. Both wire formats remain experimental. [Size and observer comparison](research/kic-comparison.md)
 
 ## Project record
 
