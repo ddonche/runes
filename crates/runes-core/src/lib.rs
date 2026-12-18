@@ -1,4 +1,5 @@
-//! Experimental 9×9 Runes Core. The byte API authenticates the header and spatial payload.
+//! The integrated Runes cipher is available in [`runes`].
+//! The original 9×9 byte API authenticates the header and spatial payload.
 //! The following example uses a temporary nonce authority for a fresh key.
 //!
 //! ```
@@ -30,6 +31,7 @@ mod files;
 mod frame;
 mod grid;
 mod profile;
+pub mod runes;
 mod schedule;
 
 pub use authority::{generate_key, EncryptionKey};

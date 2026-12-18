@@ -108,22 +108,32 @@ impl Grid {
     }
 
     pub(crate) fn apply(&self, symbol: Symbol, direction: Direction, distance: u32) -> Symbol {
-        let index = i32::from(self.positions[usize::from(symbol.id())]);
-        let side = SIDE as i32;
-        let (x, y) = (index % side, index / side);
-        let (dx, dy) = direction.delta();
-        let room = |coordinate: i32, delta: i32| match delta {
-            -1 => coordinate,
-            1 => side - 1 - coordinate,
-            _ => side, // This axis places no bound on the line.
-        };
-        let ahead = room(x, dx).min(room(y, dy));
-        let behind = room(x, -dx).min(room(y, -dy));
-        let length = (ahead + behind + 1) as u32;
-        let offset = ((behind as u32 + distance % length) % length) as i32 - behind;
-        let destination = (y + offset * dy) * side + x + offset * dx;
-        Symbol(self.cells[destination as usize])
+        let index = usize::from(self.positions[usize::from(symbol.id())]);
+        let destination = flank(index, SIDE, SIDE, direction, distance);
+        Symbol(self.cells[destination])
     }
+}
+
+/// Cycle on the maximal finite line, including diagonals of length one.
+pub(crate) fn flank(
+    index: usize,
+    width: usize,
+    height: usize,
+    direction: Direction,
+    distance: u32,
+) -> usize {
+    let (x, y) = ((index % width) as i32, (index / width) as i32);
+    let (dx, dy) = direction.delta();
+    let room = |coordinate: i32, delta: i32, extent: usize| match delta {
+        -1 => coordinate,
+        1 => extent as i32 - 1 - coordinate,
+        _ => i32::MAX,
+    };
+    let ahead = room(x, dx, width).min(room(y, dy, height));
+    let behind = room(x, -dx, width).min(room(y, -dy, height));
+    let length = (ahead + behind + 1) as u32;
+    let offset = ((behind as u32 + distance % length) % length) as i32 - behind;
+    (y + offset * dy) as usize * width + (x + offset * dx) as usize
 }
 
 pub struct GridBank(Vec<Grid>);

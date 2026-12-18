@@ -1,8 +1,71 @@
 # Runes
 
-Runes is an experimental spatial cipher implemented as an independent Rust library. Core provides the fixed 9×9 spatial engine, an authenticated binary frame, and byte and file APIs. Lab exposes the raw spatial construction for research. The confidentiality of the spatial cipher remains an open research question.
+Runes is an experimental spatial cipher implemented as an independent Rust library. The [integrated Core API](crates/runes-core/src/runes/mod.rs) encrypts arbitrary bytes into one authenticated string. Decryption needs the string and the shared 32-byte key. The confidentiality of the spatial construction remains an open research question.
 
-**Known limitation of the current default.** In replicated end-to-end tests, an observer given two equal-length candidate files identified which was encrypted in 237/256 text challenges and 253/256 binary-image challenges. Each encryption used fresh nonce-derived secret grids and schedules. See the [full-system results](research/system-trial.md) for settings, uncertainty and the eight-grid comparison.
+## Use Runes Core
+
+Run the [example](crates/runes-core/examples/runes.rs) from the repository root. It generates a temporary key, prints one ciphertext, opens it and checks the original bytes.
+
+```sh
+cargo run --locked --release -p runes-core --example runes -- GOBLIN
+```
+
+In an application, use the same shared secret at both ends.
+
+```rust
+use runes_core::runes::{decrypt, encrypt, Configuration};
+
+fn round_trip(bytes: &[u8], key: &[u8; 32]) -> Result<Vec<u8>, runes_core::Error> {
+    let message = encrypt(bytes, key, &Configuration::default())?;
+    decrypt(&message, key)
+}
+```
+
+The default uses a continuous 27×27 region of nine independently seeded 9×9 grids. Each spatial digit gets its own starting grid, 1–4 hops, eight possible directions and distances from 1 through 2³²−1. A walk crosses internal seams and flanks at the ends of the full row, column or finite diagonal. The region comes from the recovered starting grid. The endpoint records the exact cell within that region.
+
+Runes encrypts the data spatially. A fresh 19-byte salt and the shared key reproduce the grid shuffles, walks, preprocessing choices and instruction placement using separate HKDF-SHA256 roles. ChaCha20-Poly1305 encrypts the configuration. Its associated data binds the format context, salt, embedded length and ordered Runes endpoint digits. The receiver extracts and authenticates the record before interpreting it or reversing any walk. Preserve the exact UTF-8 string.
+
+### Configuring the cipher
+
+The configuration is needed only at encryption. This example selects two regions of six rectangular grids each and uses repeating directions and distances. The start sequence uses zero-based grid numbers across all regions. The example also shows a custom UTF-8 and binary dictionary and a second pass matching the first two new token IDs.
+
+```rust
+use runes_core::runes::{Configuration, Dictionary, Layout, Movement, Pass, Sequence, Tokenization};
+
+let config = Configuration {
+    layout: Layout { width: 9, height: 12, columns: 3, rows: 2, regions: 2 },
+    movement: Movement::Continuous,
+    start: Sequence::Range(0, 11),
+    hops: Sequence::Repeat(vec![7, 3, 4, 1, 2]),
+    directions: Sequence::Repeat(vec![1, 2, 5, 4, 6, 3, 7, 8]),
+    distances: Sequence::Repeat(vec![1, 17, 2, 5, 500]),
+    passes: vec![
+        Pass::Substitute {
+            dictionary: Dictionary::Bytes(vec![
+                b"str".to_vec(), b"ing".to_vec(), "こんにちは".as_bytes().to_vec(), vec![0, 255],
+            ]),
+            selection: Tokenization::Longest,
+        },
+        Pass::Substitute {
+            dictionary: Dictionary::Tokens(vec![vec![256, 257]]),
+            selection: Tokenization::Longest,
+        },
+        Pass::Representations(128),
+        Pass::Dummies { one_in: 8 },
+        Pass::PadTo(32),
+    ],
+};
+```
+
+- `Sequence` supports fixed values, repeating lists and inclusive generated ranges. Start and hop count advance per digit. Direction, distance and optional `Movement::Switch` grid selections advance per hop across digit boundaries. Directions 1–8 are clockwise from north. Zero distance consumes the hop. Switching carries the current ID into the selected arrangement before moving.
+- The default [English vocabulary](crates/runes-core/src/runes/english-v1.txt) has 1,510 ordered entries plus seven whitespace and punctuation patterns. Variable tokenization chooses among all matching prefixes and the literal. Longest-match mode takes the longest available sequence. Literals preserve all 256 byte values. New IDs start at the preceding vocabulary size. Passes reverse in last-to-first order.
+- Each representation adds a multiple of the preceding vocabulary size to a token ID. The default offers four choices. Dummy and padding passes each reserve their own removable ID. The number of grid digits adapts to the vocabulary and grid area. The visible alphabet always has 81 glyphs.
+- The compact default record identifies the built-in configuration. Custom settings, including custom dictionary contents, travel inside the protected instructions. Their size contributes to message length. The default adds 51 glyphs plus six per token. Tokenization and padding affect the visible length. This experimental encoding is subject to review.
+- Core uses checked 64-bit vocabulary arithmetic and resource budgets. A single call permits up to 8 MiB of input, 8,388,608 total grid cells, an 8 MiB instruction record, 67,108,864 output glyphs and 67,108,864 hops. Intermediate token, dictionary, path and work budgets can reduce the effective input limit. Invalid configurations and over-budget encryption return an error. Opening rejects malformed or unauthenticated messages.
+
+Run `cargo test --locked -p runes-core --test integrated` for [end-to-end checks](crates/runes-core/tests/integrated.rs), including recovery in a new process. The separate revision 2 frame and Lab research formats retain their own APIs and fixtures.
+
+**Known limitation of the revision 2 default.** In replicated end-to-end tests, an observer given two equal-length candidate files identified which was encrypted in 237/256 text challenges and 253/256 binary-image challenges. Each encryption used fresh nonce-derived secret grids and schedules. See the [full-system results](research/system-trial.md) for settings, uncertainty and the eight-grid comparison.
 
 ## Run the foundation
 
@@ -69,7 +132,7 @@ Locate each input symbol and follow the direction and distance assigned to that 
 
 One move on one grid suffices for the fundamental operation. Keyed profiles can vary the arrangement, direction, distance and number of hops for each position. Between grids, carry the current symbol ID and find it in the next arrangement. Each position has its own schedule, including repeated occurrences of the same input. Research claims must identify the profile and account for those separate schedules.
 
-## Using the authenticated byte and file APIs
+## Using the revision 2 byte and file APIs
 
 Create a key with `generate_key(counter_path)` in a private local directory. Save the 32 bytes returned by `key.key_bytes()` in secret storage. For later encryption, reopen that same counter with `EncryptionKey::open(secret, counter_path)`. All encrypting processes for a key must use the same live counter on a filesystem that honors exclusive locks and durable flushes. Restoring a valid old counter can repeat nonces. Generate a fresh key and counter after a restore, a copy used for writing, or uncertainty about the last reservation. Other computers can decrypt with the key alone. For independent encryption on another computer, generate a separate key there.
 
