@@ -1,4 +1,4 @@
-// Message boundary for RINS notation. Plain text/binary codecs remain useful for local editing.
+// Low-level RIPA component fixtures. Use kic.mjs for single-message experiments.
 import { fromBinary, toBinary } from './notation.mjs';
 import { openInstructions, sealInstructions } from './protect.mjs';
 

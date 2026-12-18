@@ -82,7 +82,7 @@ All dimensions are positive. Version 1 admits up to 65,536 cells per grid, 4,096
 
 ## Optional instruction protection
 
-The notation-message API `sealMessage(program, endingCells, key, nonce)` returns two byte components:
+The [KIC message API](kic.md) embeds encrypted instructions in one authenticated string. For isolated protection tests the lower-level RIPA fixture `sealMessage(program, endingCells, key, nonce)` exposes two internal byte components.
 
 | Component | Contents |
 |---|---|
@@ -91,7 +91,7 @@ The notation-message API `sealMessage(program, endingCells, key, nonce)` returns
 
 Use IETF ChaCha20-Poly1305 with a dedicated 32-byte instruction key and a caller-allocated nonce unique under that key. The AEAD plaintext is exactly the serialized instruction set. The five-byte RIPA header followed by the exact `runesCiphertext` bytes forms the associated data. This binds the ordered spatial output to its instructions while preserving the Runes ciphertext byte for byte. [RFC 8439 §2.8](https://www.rfc-editor.org/rfc/rfc8439#section-2.8)
 
-Store or transmit both components. `openMessage({encryptedInstructions, runesCiphertext}, key)` verifies their binding, recovers the program and validates its ending cells (up to 2²⁶ entries). Spatial decryption starts at each recorded cell and reverses the resolved walk to recover the input symbol. The withdrawn RIPA v2 whole-payload envelope is rejected.
+The fixture's `openMessage({encryptedInstructions, runesCiphertext}, key)` verifies their binding, recovers the program and validates its ending cells (up to 2²⁶ entries). Spatial decryption starts at each recorded cell and reverses the resolved walk to recover the input symbol. The withdrawn RIPA v2 whole-payload envelope is rejected. KIC uses the same RINS codec and instruction-only AEAD with its own associated data and embedded representation.
 
 ## Conformance checks
 

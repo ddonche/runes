@@ -1,5 +1,6 @@
 //! Research checks and timing controls for the fixed 9×9 foundation.
 mod cardinal_finish;
+mod kic_walk;
 mod prediction;
 mod profile_trial;
 mod system_trial;
@@ -218,6 +219,7 @@ fn main() -> Result<(), Box<dyn StdError>> {
         Some("analyze") => analyze()?,
         Some("bench") => bench()?,
         Some("wire-bench") => wire_bench()?,
+        Some("kic-walk") => kic_walk::run()?,
         Some("paired-walks") => prediction::paired_walks()?,
         Some("profile-trial") => {
             let path = std::env::args_os().nth(2).ok_or("supply a new output CSV path")?;

@@ -42,7 +42,7 @@ The versioned [instruction notation](instruction-notation.md) gives the text and
 
 To encrypt one symbol, locate it in the specified starting grid, follow its instructions and write its ending cell. To decrypt it, rebuild the layout, start at that ending cell and undo the hops last to first. Read the symbol at the cell you reach. The endpoint already identifies the ending grid. The starting-grid setting selects an occurrence during encryption and can serve as a check after reversal.
 
-Here is one proposed spelling of the designer's repeating schedule. `demo` names a shared layout definition containing the shuffle version and the seed for each grid. An instruction packet can supply that definition inline or refer to an agreed copy.
+Here is one proposed spelling of the designer's repeating schedule. `demo` stands for the layout definition containing the shuffle version and the seed for each grid. KIC carries the full definition inside the protected instructions.
 
 ```text
 layout = demo
@@ -58,7 +58,7 @@ For this notation, 1 through 8 mean N, NE, E, SE, S, SW, W, NW. Start each list 
 
 The first symbol gets `N1 NE17 S2 SE5 SW500 E1 W17`. The next gets `NW2 N5 NE500`. For a coordinate check, suppose the first input symbol occupies `A1(8,4)`, using zero-based local (column,row). Its seven hops on the continuous region end at `B3(3,4)`, global (21,13). Record that one cell. Starting there, `E17 W1 NE500 NW5 N2 SW17 S1` returns to `A1(8,4)`. Grid seeds determine which symbol is read there.
 
-Serialize the instructions once and encrypt those bytes with ChaCha20-Poly1305. The ordered ending cells are the separate Runes ciphertext. Supply those exact ciphertext bytes as associated data when sealing or opening the instructions. The receiver authenticates the pair and then uses the recovered instructions to reverse the spatial walks. [Notation-message format](instruction-notation.md#optional-instruction-protection)
+Serialize the instructions once and encrypt those bytes with ChaCha20-Poly1305. Authenticate the ordered Runes ending cells as associated data. Embed the protected instructions throughout the spatial output in one message. The receiver uses the shared key and that message to recover the instructions and reverse the walks. Continuous regions crossing grid seams require an endpoint representation that identifies the ending grid. [KIC candidate and scope](kic.md)
 
 ## R2. Separate four measurements
 

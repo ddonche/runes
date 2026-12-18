@@ -16,11 +16,27 @@ cargo run --locked --release -p runes-lab -- wire-bench
 
 [Runes Core](crates/runes-core/src/lib.rs) includes a runnable Rust example using public fixture seeds. Use `GridBank::forward` and `inverse` for a single explicit path, or `Schedule::forward` and `inverse` for independent walks at each position. Grid construction accepts explicit rows, raw word tapes or a ChaCha20 seed. [Runes Lab](crates/runes-lab) checks flanking with a separate stepwise walker, enumerates one-hop cycles and endpoints, and times grid setup, schedule generation and each direction of transformation.
 
+## Try a single KIC message in Lab
+
+Build the Rust walker with `cargo build --locked --release -p runes-lab`. From the repository root, run this example in a Node ES module. Send or store only `message`. The shared key is established beforehand.
+
+```js
+import { randomBytes } from 'node:crypto';
+import { encrypt, decrypt } from './crates/runes-lab/instructions/kic.mjs';
+
+const key = randomBytes(32);
+const message = encrypt(Buffer.from('GOBLIN'), key);
+console.log(message);
+console.log(decrypt(message, key).toString()); // GOBLIN
+```
+
+Runes performs the spatial encryption. ChaCha20-Poly1305 encrypts the instructions and authenticates the ordered spatial output. The Lab candidate scatters the protected instructions through one string. Placement and serialization await approval. The existing Core revision 2 file API uses its own research format. [KIC proposal and measurements](specifications/kic.md)
+
 ## Project record
 
 | Document | What it contains |
 |---|---|
-| [Instruction notation v1](specifications/instruction-notation.md) | Text and binary instructions, deterministic indexing, and a two-part message with encrypted instructions and separate Runes ciphertext. |
+| [Instruction notation v1](specifications/instruction-notation.md) | Text and binary instructions, deterministic indexing and instruction protection fixtures. |
 | [Continuous regions and MSC proposal](specifications/region-msc-plan.md) | Review plan for region geometry, reversible endpoints, bias measurements, orthogonal hops, symbolic encoding and the proposed classification. |
 | [One-setting and cardinal-finish trials](research/profile-trial.md) | Paired full-file results, exact endpoint analysis, an independent vector and replay commands for the separate Lab experiment. |
 | [End-to-end file trials](research/system-trial.md) | Complete byte and file API tests on secret-shuffled grids, two-document confidentiality measurements, and a fresh-key replication. |
