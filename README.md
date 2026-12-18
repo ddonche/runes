@@ -1,8 +1,22 @@
 # Runes
 
-Runes is an experimental spatial cipher implemented as an independent Rust library. The [integrated Core API](crates/runes-core/src/runes/mod.rs) encrypts arbitrary bytes into one authenticated string. Decryption needs the string and the shared 32-byte key. The confidentiality of the spatial construction remains an open research question.
+**[Download Runes Desktop for Windows x64](https://github.com/ddonche/runes/raw/refs/heads/main/dist/Runes-Desktop-windows-x86_64.zip)** · [Quick Start](crates/runes-desktop/Quick%20Start.txt)
 
-## Standalone command line
+Extract the ZIP and double-click **Runes.exe**. No installer, terminal or development tools are required.
+
+1. Select **New key** to generate and save a key, or **Import key** to open an existing one.
+2. In **Text**, type a message and select **Encrypt text**, then **Copy**. To try decryption, select **Use as input** and **Decrypt text**.
+3. For a file, drag it into the window or use **Files → Browse files**. Choose the action and a new destination.
+
+The default settings are ready to use. **Advanced settings** lets you save and load presets, change grids and movement, and arrange dictionary and preprocessing passes. The recipient needs only the complete ciphertext and the matching key. Keep the key file private and backed up. The current plaintext limit is 8 MiB, with additional Core work limits for expensive configurations.
+
+Runes is an experimental spatial cipher. Its confidentiality remains an open research question. The desktop and command-line programs both call the [integrated Rust Core](crates/runes-core/src/runes/mod.rs) directly and share the same 32-byte key files and authenticated message format.
+
+## For developers
+
+Build the Windows desktop application with `cargo build --locked --release -p runes-desktop`. For the standalone ZIP, run `pwsh -File crates/runes-cli/package-windows.ps1 -Desktop` from the repository root on Windows with the MSVC toolchain. The script links the C runtime statically and writes the archive to `target/`. The desktop and CLI packages both use the filename `Runes.exe` on Windows. Extract them into separate folders.
+
+### Command line and automation
 
 [Download Runes for Windows x64](dist/runes-windows-x86_64.zip) · [CLI guide and configuration examples](crates/runes-cli/CLI.md)
 

@@ -4,20 +4,16 @@ mod settings;
 
 use anyhow::{bail, ensure, Context, Result};
 use clap::{Args, Parser, Subcommand};
+use runes_cli::{
+    generate_key, read_file, read_key, read_limited, save, MAX_CIPHERTEXT, MAX_PLAINTEXT,
+};
 use runes_core::runes;
 use settings::Settings;
 use std::{
-    fs::File,
-    io::{self, Read, Write},
+    io::{self, Write},
     path::{Path, PathBuf},
     process::ExitCode,
 };
-use tempfile::NamedTempFile;
-use zeroize::Zeroizing;
-
-const MAX_PLAINTEXT: u64 = 8 << 20;
-// Core accepts up to 2^26 glyphs, each one or two UTF-8 bytes.
-const MAX_CIPHERTEXT: u64 = 128 << 20;
 
 #[derive(Parser)]
 #[command(
@@ -71,51 +67,6 @@ struct Streams {
     output: Option<PathBuf>,
 }
 
-fn read_limited(reader: impl Read, limit: u64) -> Result<Vec<u8>> {
-    let mut bytes = Vec::new();
-    reader.take(limit + 1).read_to_end(&mut bytes)?;
-    ensure!(
-        bytes.len() as u64 <= limit,
-        "input exceeds the {limit}-byte limit"
-    );
-    Ok(bytes)
-}
-
-fn read_file(path: &Path, limit: u64) -> Result<Vec<u8>> {
-    let file = File::open(path).with_context(|| format!("cannot open {}", path.display()))?;
-    read_limited(file, limit).with_context(|| format!("cannot read {}", path.display()))
-}
-
-fn read_key(path: &Path) -> Result<Zeroizing<[u8; 32]>> {
-    let mut file =
-        File::open(path).with_context(|| format!("cannot open key {}", path.display()))?;
-    let mut key = Zeroizing::new([0; 32]);
-    file.read_exact(key.as_mut())
-        .context("expected a 32-byte Runes key")?;
-    ensure!(
-        file.read(&mut [0])? == 0,
-        "expected exactly 32 bytes in the key file"
-    );
-    Ok(key)
-}
-
-fn write_new(path: &Path, bytes: &[u8]) -> Result<()> {
-    let directory = path
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or(Path::new("."));
-    let mut temp = NamedTempFile::new_in(directory)?;
-    temp.write_all(bytes)?;
-    temp.as_file().sync_all()?;
-    temp.persist_noclobber(path).map_err(|e| e.error)?;
-    Ok(())
-}
-
-fn save(path: &Path, bytes: &[u8]) -> Result<()> {
-    write_new(path, bytes)
-        .with_context(|| format!("cannot create {} (choose a new filename)", path.display()))
-}
-
 impl Streams {
     fn read(&mut self, limit: u64) -> Result<Vec<u8>> {
         if let Some(text) = self.text.take() {
@@ -150,9 +101,7 @@ fn run(command: Command) -> Result<()> {
             if output == Path::new("-") {
                 bail!("keygen requires a new key file");
             }
-            let mut key = Zeroizing::new([0; 32]);
-            getrandom::getrandom(key.as_mut())
-                .map_err(|_| anyhow::anyhow!("system randomness unavailable"))?;
+            let key = generate_key()?;
             save(&output, key.as_ref())?;
             eprintln!("Created {}", output.display());
             Ok(())

@@ -47,6 +47,14 @@ impl Default for Configuration {
 }
 
 impl Configuration {
+    /// Validate a preset using the same layout, record and vocabulary checks as encryption.
+    pub fn validate(&self) -> Result<(), Error> {
+        spatial::Geometry::new(self)?;
+        message::serialize(self)?;
+        symbolic::Codec::new(&self.passes)?;
+        Ok(())
+    }
+
     // Record [1, 0] always expands to this preset, even if future defaults change.
     fn revision_one() -> Self {
         Self {

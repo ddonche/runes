@@ -1,3 +1,3 @@
 [workspace]
 resolver = "2"
-members = ["crates/runes-core", "crates/runes-lab", "crates/runes-cli"]
+members = ["crates/runes-core", "crates/runes-lab", "crates/runes-cli", "crates/runes-desktop"]

@@ -1,0 +1,80 @@
+RUNES DESKTOP FOR WINDOWS x64
+
+Extract the ZIP and double-click Runes.exe. The program includes Runes Core
+and the built-in English dictionary. No installation or terminal is needed.
+
+FIRST MESSAGE
+
+1. Choose New key. Give the file a new name and save it somewhere private.
+   If you already have a Runes key, choose Import key instead.
+2. In Text, leave Encrypt selected. Type a message on the left.
+3. Choose Encrypt text. Copy the entire result with Copy.
+4. To try the reverse, choose Use as input and then Decrypt text.
+
+To read a received message, import the matching key, select Decrypt, paste
+the complete ciphertext on the left and choose Decrypt text. Keep every
+character intact. Paste replaces the input. The clipboard can retain copied
+data. For text over 64 KiB the preview shows only the beginning. The Copy
+button and Use as input still use the complete result.
+
+KEYS
+
+Use the key dropdown to switch among keys opened in this session. Hover to
+see a full path. The save icon beside the dropdown saves a copy of the key.
+Reopen a saved key with Import key next time you launch Runes.
+
+Key files contain 32 raw secret bytes. Anyone with a copy can open messages
+made with that key. Keep a private backup. A new key cannot recover messages
+encrypted with a lost one. Give the intended recipient the key separately
+through a trusted channel. Desktop and the Runes CLI use the same keys.
+
+FILES
+
+Drop one file into the window or choose Files and Browse files. Check the
+selected key and action. Choose Encrypt file and save under a new name.
+Runes suggests the original filename with .runes appended. To recover a
+file, open the .runes file, choose Decrypt file and pick a new destination.
+For a ciphertext with another extension, select Decrypt yourself.
+
+The source stays intact. Runes only creates new files. Choose another name
+if a file already exists. Use Files for binary data and exact byte recovery.
+The current limit is 8 MiB of plaintext. Some settings can hit Core's work
+or output limits sooner. The file reader accepts up to 128 MiB of ciphertext.
+Wait for the saved-file status before closing. Hover over a long status to
+read the full message.
+
+ADVANCED SETTINGS (OPTIONAL)
+
+The defaults work immediately. Changes apply to future encryptions. A
+recipient needs only the complete ciphertext and key. The encrypted
+instructions already include the settings and any custom dictionaries.
+
+Grids & movement
+  Set the width and height in cells, grids across and down per region, and
+  region count. Continuous movement crosses seams inside the chosen region.
+  Switch grids per hop chooses a grid for each movement. Grids are numbered
+  from zero, left to right across rows, then by region.
+
+  Click a number to type or drag it to adjust. Choose a fixed value, an
+  inclusive random range or a repeating list. Use + and - to change the
+  list length. Starting grid and hop count advance per spatial digit.
+  Direction, distance and optional grid selection advance per hop.
+  Directions run clockwise from 1 (north) to 8 (northwest).
+
+Preprocessing
+  Add, remove and reorder passes with the arrow buttons. You can use
+  variable or longest-match substitution, multiple representations,
+  dummy insertion and padding. A UTF-8 word list has one distinct sequence
+  per nonempty line. A JSON byte dictionary such as [[115,116,114],[105,110,103]]
+  represents "str" and "ing". A token dictionary uses the IDs available
+  immediately before that pass. Place byte substitutions first when you
+  want them to match original text.
+
+  Save preset writes the draft settings and dictionary contents to a new
+  readable JSON file. Keep it private if the dictionary is sensitive.
+  Presets contain no secret key. Load preset and choose Apply settings
+  to reuse a setup. Restore defaults and Apply settings reset the editor.
+  The desktop preset format differs from the developer CLI configuration.
+
+If decryption fails, check the key and the complete, unmodified ciphertext.
+Runes is experimental. Its confidentiality has not been established.
