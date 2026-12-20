@@ -3,17 +3,46 @@ use runes_core::runes::{Dictionary, Layout, Movement, Pass, Sequence, Tokenizati
 use std::fs;
 
 #[test]
-fn desktop_opens_messages_from_both_packaged_cli_versions() -> Result<()> {
+fn desktop_presets_preserve_one_based_lists_and_upgrade_legacy_indices() -> Result<()> {
+    let mut config = custom();
+    config.start = Sequence::Repeat(vec![4, 1, 2]);
+    assert_eq!(
+        settings::decode_preset(&settings::encode_preset(&config)?)?,
+        config
+    );
+    let mut legacy = config.clone();
+    legacy.start = Sequence::Repeat(vec![3, 0, 1]);
+    legacy.movement = Movement::Switch(Sequence::Repeat(vec![0, 3, 1, 2]));
+    assert_eq!(
+        settings::decode_preset(&serde_json::to_vec(&legacy)?)?,
+        config
+    );
+    let standard = Configuration::default();
+    assert_eq!(
+        settings::decode_preset(&settings::encode_preset(&standard)?)?,
+        standard
+    );
+    Ok(())
+}
+
+#[test]
+fn desktop_opens_messages_from_all_three_packaged_cli_versions() -> Result<()> {
     let key = std::array::from_fn(|i| i as u8);
-    let old = include_str!("../../runes-core/tests/integrated-v1.txt");
-    let new = include_str!("../../runes-core/tests/integrated-v2.txt");
-    for message in old.lines().chain(new.lines()) {
+    let v1 = include_str!("../../runes-core/tests/integrated-v1.txt");
+    let v2 = include_str!("../../runes-core/tests/integrated-v2.txt");
+    let v3 = include_str!("../../runes-core/tests/integrated-v3.txt");
+    for (message, expected) in v1
+        .lines()
+        .chain(v2.lines())
+        .map(|m| (m, "GOBLIN"))
+        .chain(v3.lines().map(|m| (m, "GOBLIN SAY HELLO")))
+    {
         let Output::Text(text) =
             transform(Input::Text(message.to_owned()), &key, false, &custom())?
         else {
             panic!("expected a text message")
         };
-        assert_eq!(text, "GOBLIN");
+        assert_eq!(text, expected);
     }
     Ok(())
 }
@@ -50,8 +79,8 @@ fn custom() -> Configuration {
             rows: 1,
             regions: 2,
         },
-        movement: Movement::Switch(Sequence::Repeat(vec![0, 3, 1, 2])),
-        start: Sequence::Range(0, 3),
+        movement: Movement::Switch(Sequence::Repeat(vec![1, 4, 2, 3])),
+        start: Sequence::Range(1, 4),
         hops: Sequence::Repeat(vec![7, 3, 4, 1, 2]),
         directions: Sequence::Fixed(4),
         distances: Sequence::Repeat(vec![1, 17, 2, 5, 500]),
@@ -77,8 +106,8 @@ fn preset_and_key_are_reusable_without_the_original_files() -> Result<()> {
     save(&key_file, key.as_ref())?;
     save(&copy, read_key(&key_file)?.as_ref())?;
     assert!(save(&copy, &[0; 32]).is_err());
-    save(&preset, &serde_json::to_vec(&custom())?)?;
-    let settings: Configuration = serde_json::from_slice(&fs::read(preset)?)?;
+    save(&preset, &settings::encode_preset(&custom())?)?;
+    let settings = settings::decode_preset(&fs::read(preset)?)?;
     settings.validate()?;
     assert_eq!(settings, custom());
     let original = "string\nGOBLIN\r\n\tø 星 🦊  ";
@@ -140,7 +169,7 @@ fn binary_file_round_trip_and_failed_decryption_do_not_overwrite_data() -> Resul
 #[test]
 fn invalid_settings_and_changed_ciphertext_are_rejected() -> Result<()> {
     let mut invalid = custom();
-    invalid.start = Sequence::Fixed(4);
+    invalid.start = Sequence::Fixed(5);
     assert!(invalid.validate().is_err());
     let key = generate_key()?;
     let mut message = runes::encrypt(b"GOBLIN", &key, &Configuration::default())?;

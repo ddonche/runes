@@ -6,6 +6,7 @@ use crate::{
 };
 use rand_core::RngCore;
 use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
 use zeroize::Zeroizing;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -20,7 +21,7 @@ pub struct Layout {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Movement {
     Continuous,
-    /// Select a flat grid number per hop and carry the current symbol ID into it.
+    /// Select a one-based grid number per hop and carry the current symbol ID into it.
     Switch(Sequence),
 }
 
@@ -30,26 +31,60 @@ pub enum Sequence {
     Repeat(Vec<u32>),
     /// Inclusive bounds, sampled independently at each use.
     Range(u32, u32),
+    /// Shuffle this list once per message, then repeat the resulting order.
+    Shuffle(Vec<u32>),
+    /// Shuffle all grids once per message. Valid only for grid selectors.
+    ShuffledGrids,
 }
 
 impl Sequence {
-    // Called once after validating the layout. A saved list supplies choices
-    // for the whole message, independently of the per-walk random streams.
-    pub(super) fn message_start(&self, keys: &Keys) -> Result<u32, Error> {
-        let mut rng = stream(&keys.role(b"start"), 0);
-        if let Self::Repeat(list) = self {
-            let n = u32::try_from(list.len()).map_err(|_| Error::ResourceLimit)?;
-            return Ok(list[draw(n, || Some(rng.next_u32()))? as usize]);
+    pub(super) fn upgrade_grid_numbers(&mut self) -> Result<(), Error> {
+        let increment = |n: &mut u32| {
+            *n = n.checked_add(1).ok_or(Error::InvalidConfiguration)?;
+            Ok(())
+        };
+        match self {
+            Self::Fixed(n) => increment(n),
+            Self::Range(lo, hi) => {
+                increment(lo)?;
+                increment(hi)
+            }
+            Self::Repeat(list) => list.iter_mut().try_for_each(increment),
+            _ => Err(Error::InvalidConfiguration),
         }
-        self.value(0, &mut rng)
+    }
+
+    fn prepare(&self, keys: &Keys, role: &[u8], grids: usize) -> Result<Cow<'_, Self>, Error> {
+        let mut values = match self {
+            Self::ShuffledGrids => (1..=grids as u32).collect(),
+            Self::Shuffle(list) => list.clone(),
+            _ => return Ok(Cow::Borrowed(self)),
+        };
+        let mut rng = stream(&keys.role(role), 0);
+        for i in (1..values.len()).rev() {
+            let j = draw(i as u32 + 1, || Some(rng.next_u32()))? as usize;
+            values.swap(i, j);
+        }
+        Ok(Cow::Owned(Self::Repeat(values)))
+    }
+
+    fn validate_grid(&self, grids: usize) -> Result<(), Error> {
+        if *self == Self::ShuffledGrids {
+            Ok(())
+        } else {
+            self.validate(1, grids as u32)
+        }
     }
 
     fn validate(&self, min: u32, max: u32) -> Result<(), Error> {
         let valid = |v: &u32| (min..=max).contains(v);
         let ok = match self {
             Self::Fixed(v) => valid(v),
-            Self::Repeat(values) => !values.is_empty() && values.iter().all(valid),
+            Self::Repeat(values) | Self::Shuffle(values) => {
+                !values.is_empty() && values.len() <= MAX_ITEMS && values.iter().all(valid)
+            }
             Self::Range(a, b) => a <= b && valid(a) && valid(b),
+            Self::ShuffledGrids => false,
         };
         if ok {
             Ok(())
@@ -64,6 +99,7 @@ impl Sequence {
             Self::Repeat(values) => Ok(values[index % values.len()]),
             Self::Range(0, u32::MAX) => Ok(rng.next_u32()),
             Self::Range(lo, hi) => Ok(lo + draw(hi - lo + 1, || Some(rng.next_u32()))?),
+            Self::Shuffle(_) | Self::ShuffledGrids => Err(Error::InvalidConfiguration),
         }
     }
 }
@@ -103,14 +139,14 @@ impl Geometry {
             return Err(Error::InvalidGrid);
         }
         let grids = total / cells;
-        config.start.validate(0, grids as u32 - 1)?;
+        config.start.validate_grid(grids)?;
         config.hops.validate(1, WORK_LIMIT as u32)?;
         config.directions.validate(1, 8)?;
         config.distances.validate(0, u32::MAX)?;
         let endpoints = match &config.movement {
             Movement::Continuous => cells * columns * rows,
             Movement::Switch(sequence) => {
-                sequence.validate(0, grids as u32 - 1)?;
+                sequence.validate_grid(grids)?;
                 cells
             }
         };
@@ -133,6 +169,11 @@ impl Geometry {
 
 pub(super) struct Engine<'a> {
     config: &'a Configuration,
+    starts: Cow<'a, Sequence>,
+    hops: Cow<'a, Sequence>,
+    directions: Cow<'a, Sequence>,
+    distances: Cow<'a, Sequence>,
+    switches: Option<Cow<'a, Sequence>>,
     geometry: Geometry,
     labels: Vec<u32>,
     locations: Vec<u32>,
@@ -171,6 +212,16 @@ impl<'a> Engine<'a> {
         }
         Ok(Self {
             config,
+            starts: config.start.prepare(keys, b"cycle/start", geometry.grids)?,
+            hops: config.hops.prepare(keys, b"cycle/hops", 0)?,
+            directions: config.directions.prepare(keys, b"cycle/directions", 0)?,
+            distances: config.distances.prepare(keys, b"cycle/distances", 0)?,
+            switches: match &config.movement {
+                Movement::Continuous => None,
+                Movement::Switch(seq) => {
+                    Some(seq.prepare(keys, b"cycle/switch", geometry.grids)?)
+                }
+            },
             geometry,
             labels,
             locations,
@@ -183,23 +234,19 @@ impl<'a> Engine<'a> {
 
     fn next_path(&mut self) -> Result<usize, Error> {
         let mut rng = stream(&self.schedule, self.position as u64);
-        let start = match &self.config.start {
-            Sequence::Fixed(grid) => *grid,
-            // Only legacy messages retain per-position starting sequences.
-            legacy => legacy.value(self.position, &mut rng)?,
-        } as usize;
-        let count = self.config.hops.value(self.position, &mut rng)? as usize;
+        let start = self.starts.value(self.position, &mut rng)? as usize - 1;
+        let count = self.hops.value(self.position, &mut rng)? as usize;
         if count > WORK_LIMIT - self.hop_index || count > WORK_LIMIT / std::mem::size_of::<Hop>() {
             return Err(Error::ResourceLimit);
         }
         self.path.clear();
         for i in self.hop_index..self.hop_index + count {
-            let grid = match &self.config.movement {
-                Movement::Continuous => start,
-                Movement::Switch(sequence) => sequence.value(i, &mut rng)? as usize,
+            let grid = match &self.switches {
+                None => start,
+                Some(sequence) => sequence.value(i, &mut rng)? as usize - 1,
             };
-            let direction = Direction::ALL[self.config.directions.value(i, &mut rng)? as usize - 1];
-            let distance = self.config.distances.value(i, &mut rng)?;
+            let direction = Direction::ALL[self.directions.value(i, &mut rng)? as usize - 1];
+            let distance = self.distances.value(i, &mut rng)?;
             self.path.push(Hop {
                 grid,
                 direction,
@@ -335,9 +382,82 @@ mod tests {
     use super::*;
 
     #[test]
+    fn goblin_say_hello_cycles_starts_and_counts_by_symbol_and_moves_by_hop() {
+        // The spaces in this spatial-symbol trace separate words. The byte
+        // interface handles actual spaces losslessly in a separate test.
+        let symbols = b"GOBLINSAYHELLO";
+        let counts = [3, 1, 4, 2, 7];
+        let directions = [1, 5, 3, 8, 2, 6, 4, 7];
+        let distances = [17, 500, 3, 92, 1, 235];
+        for expected in [
+            [1, 2, 3, 4, 5, 6, 7, 8, 9, 1, 2, 3, 4, 5],
+            [7, 3, 9, 1, 5, 8, 2, 6, 4, 7, 3, 9, 1, 5],
+        ] {
+            let config = Configuration {
+                start: Sequence::Repeat(expected[..9].to_vec()),
+                hops: Sequence::Repeat(counts.to_vec()),
+                directions: Sequence::Repeat(directions.to_vec()),
+                distances: Sequence::Repeat(distances.to_vec()),
+                ..Configuration::default()
+            };
+            let geometry = Geometry::new(&config).unwrap();
+            let keys = Keys::new(&[8; 32], &[3; 19]);
+            let mut forward = Engine::new(&config, &keys, geometry, symbols.len()).unwrap();
+            let mut inverse = Engine::new(&config, &keys, geometry, symbols.len()).unwrap();
+            let mut hop = 0;
+            for (i, &symbol) in symbols.iter().enumerate() {
+                let digit = u32::from(symbol - b'A');
+                let (landing, grid) = forward.encrypt_digit(digit).unwrap();
+                assert_eq!(forward.path.len(), counts[i % counts.len()] as usize);
+                for step in &forward.path {
+                    assert_eq!(step.grid + 1, expected[i] as usize);
+                    assert_eq!(
+                        step.direction,
+                        Direction::ALL[directions[hop % directions.len()] as usize - 1]
+                    );
+                    assert_eq!(step.distance, distances[hop % distances.len()]);
+                    hop += 1;
+                }
+                assert_eq!(
+                    inverse.decrypt_digit(&[landing as u8], Some(grid)).unwrap(),
+                    digit
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn auto_cycle_covers_each_grid_once_and_replays_across_regions() {
+        for (columns, rows, regions) in [(1, 1, 1), (3, 3, 1), (2, 3, 2)] {
+            let mut config = Configuration::default();
+            config.layout.columns = columns;
+            config.layout.rows = rows;
+            config.layout.regions = regions;
+            let geometry = Geometry::new(&config).unwrap();
+            let n = columns * rows * regions;
+            let order = |salt| {
+                let keys = Keys::new(&[1; 32], &[salt; 19]);
+                let mut engine = Engine::new(&config, &keys, geometry, 3 * n).unwrap();
+                (0..3 * n)
+                    .map(|_| engine.next_path().unwrap() + 1)
+                    .collect::<Vec<_>>()
+            };
+            let starts = order(1);
+            assert_eq!(starts, order(1));
+            assert_eq!(starts, starts[..n].repeat(3));
+            let mut sorted = starts[..n].to_vec();
+            sorted.sort();
+            assert_eq!(sorted, (1..=n).collect::<Vec<_>>());
+            if n > 1 {
+                assert_ne!(starts, order(2));
+            }
+        }
+    }
+
+    #[test]
     fn east_from_middle_grid_reads_the_right_grids_label_in_the_same_region() {
         let mut config = Configuration {
-            start: Sequence::Fixed(13),
+            start: Sequence::Fixed(14),
             hops: Sequence::Fixed(1),
             directions: Sequence::Fixed(3),
             distances: Sequence::Fixed(9),

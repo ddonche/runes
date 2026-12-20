@@ -31,8 +31,7 @@ const MAX_ITEMS: usize = WORK_LIMIT / std::mem::size_of::<u64>();
 pub struct Configuration {
     pub layout: Layout,
     pub movement: Movement,
-    /// One grid for the message, in region order then row-major grid order.
-    /// Range and Repeat specify choices from which one start is drawn.
+    /// One-based grid sequence, advanced once per spatial symbol.
     pub start: Sequence,
     pub hops: Sequence,
     /// 1 through 8 clockwise from north.
@@ -43,11 +42,27 @@ pub struct Configuration {
 
 impl Default for Configuration {
     fn default() -> Self {
-        Self::revision_one()
+        Self::revision_three()
     }
 }
 
 impl Configuration {
+    fn revision_three() -> Self {
+        Self {
+            start: Sequence::ShuffledGrids,
+            ..Self::revision_one()
+        }
+    }
+
+    /// Convert the zero-based grid references in a legacy configuration.
+    pub fn from_zero_based_grids(mut self) -> Result<Self, Error> {
+        self.start.upgrade_grid_numbers()?;
+        if let Movement::Switch(sequence) = &mut self.movement {
+            sequence.upgrade_grid_numbers()?;
+        }
+        Ok(self)
+    }
+
     /// Validate a preset using the same layout, record and vocabulary checks as encryption.
     pub fn validate(&self) -> Result<(), Error> {
         spatial::Geometry::new(self)?;
@@ -67,7 +82,7 @@ impl Configuration {
                 regions: 1,
             },
             movement: Movement::Continuous,
-            start: Sequence::Range(0, 8),
+            start: Sequence::Range(1, 9),
             hops: Sequence::Range(1, 4),
             directions: Sequence::Range(1, 8),
             distances: Sequence::Range(1, u32::MAX),
@@ -107,9 +122,7 @@ pub fn encrypt(plaintext: &[u8], key: &[u8; 32], config: &Configuration) -> Resu
     getrandom::getrandom(&mut salt).map_err(|_| Error::RandomSource)?;
     let keys = Keys::new(key, &salt);
     let layout = spatial::Geometry::new(config)?;
-    let mut resolved = config.clone();
-    resolved.start = Sequence::Fixed(config.start.message_start(&keys)?);
-    let mut record = message::serialize(&resolved)?;
+    let mut record = message::serialize(config)?;
     let codec = symbolic::Codec::new(&config.passes)?;
     let tokens = codec.encode(plaintext, &keys)?;
     let digits = digits_for(codec.vocabulary, layout.cells);
@@ -117,7 +130,7 @@ pub fn encrypt(plaintext: &[u8], key: &[u8; 32], config: &Configuration) -> Resu
         .len()
         .checked_mul(digits)
         .ok_or(Error::ResourceLimit)?;
-    let mut engine = spatial::Engine::new(&resolved, &keys, layout, count)?;
+    let mut engine = spatial::Engine::new(config, &keys, layout, count)?;
     let ends = message::append_grids(&mut record, count, layout.ending_bits)?;
     let width = digits_for(layout.cells, 81);
     let mut payload = vec![0; count * width];

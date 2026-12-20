@@ -13,6 +13,13 @@ pub const MAX_PLAINTEXT: u64 = 8 << 20;
 // Core accepts up to 2^26 glyphs, each one or two UTF-8 bytes.
 pub const MAX_CIPHERTEXT: u64 = 128 << 20;
 
+/// With exactly nine grids the nine-digit shorthand is unambiguous.
+pub fn compact_grid_list(value: &str, grids: u32) -> Option<Vec<u32>> {
+    let value = value.trim();
+    (grids == 9 && value.len() == 9 && value.bytes().all(|b| (b'1'..=b'9').contains(&b)))
+        .then(|| value.bytes().map(|b| u32::from(b - b'0')).collect())
+}
+
 pub fn generate_key() -> Result<Zeroizing<[u8; 32]>> {
     let mut key = Zeroizing::new([0; 32]);
     getrandom::getrandom(key.as_mut())

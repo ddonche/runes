@@ -2564,6 +2564,7 @@ dependencies = [
  "rfd",
  "runes-cli",
  "runes-core",
+ "serde",
  "serde_json",
  "tempfile",
  "winresource",

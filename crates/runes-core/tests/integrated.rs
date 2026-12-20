@@ -50,12 +50,31 @@ fn default_string_and_key_preserve_arbitrary_bytes() {
 }
 
 #[test]
+fn shuffled_instructions_are_self_contained() {
+    for movement in [
+        Movement::Continuous,
+        Movement::Switch(Sequence::ShuffledGrids),
+        Movement::Switch(Sequence::Shuffle(vec![1, 9, 2])),
+    ] {
+        let config = Configuration {
+            start: Sequence::Shuffle(vec![7, 3, 9, 1, 5, 8, 2, 6, 4]),
+            hops: Sequence::Shuffle(vec![3, 1, 4, 2, 7]),
+            directions: Sequence::Shuffle(vec![1, 5, 3, 8, 2, 6, 4, 7]),
+            distances: Sequence::Shuffle(vec![17, 500, 3, 92, 1, 235]),
+            movement,
+            ..Configuration::default()
+        };
+        round_trip(b"GOBLIN SAY HELLO\r\n\0\xff", &config);
+    }
+}
+
+#[test]
 fn rectangular_regions_and_switching_use_configurable_sources() {
     let input: Vec<u8> = (0..=255).collect();
     for (width, height) in [(1, 2), (6, 6), (7, 11), (12, 15), (20, 20)] {
         for movement in [
             Movement::Continuous,
-            Movement::Switch(Sequence::Repeat(vec![3, 0, 1, 6, 9])),
+            Movement::Switch(Sequence::Repeat(vec![4, 1, 2, 7, 10])),
         ] {
             let config = Configuration {
                 layout: Layout {
@@ -65,7 +84,7 @@ fn rectangular_regions_and_switching_use_configurable_sources() {
                     rows: 3,
                     regions: 2,
                 },
-                start: Sequence::Repeat(vec![0, 7, 11, 3, 1]),
+                start: Sequence::Repeat(vec![1, 8, 12, 4, 2]),
                 hops: Sequence::Repeat(vec![7, 3, 4, 1, 2, 75]),
                 directions: Sequence::Repeat(vec![1, 2, 5, 4, 6, 3, 7, 8]),
                 distances: Sequence::Repeat(vec![1, 17, 2, 5, 500, 0, u32::MAX]),
@@ -164,7 +183,19 @@ fn authenticate_every_glyph_and_reject_malformed_messages() {
 fn invalid_settings_are_rejected_even_on_empty_input() {
     let invalid = |config| assert!(encrypt(b"", &KEY, &config).is_err());
     invalid(Configuration {
-        start: Sequence::Fixed(9),
+        start: Sequence::Fixed(10),
+        ..Configuration::default()
+    });
+    invalid(Configuration {
+        start: Sequence::Fixed(0),
+        ..Configuration::default()
+    });
+    invalid(Configuration {
+        start: Sequence::Shuffle(vec![]),
+        ..Configuration::default()
+    });
+    invalid(Configuration {
+        hops: Sequence::ShuffledGrids,
         ..Configuration::default()
     });
     invalid(Configuration {

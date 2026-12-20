@@ -5,6 +5,35 @@ use rfd::FileDialog;
 use runes_cli::{read_file, save};
 use runes_core::runes::{Configuration, Dictionary, Movement, Pass, Sequence, Tokenization};
 
+#[derive(serde::Serialize, serde::Deserialize)]
+struct Preset<T> {
+    grid_base: u8,
+    configuration: T,
+}
+
+pub(super) fn encode_preset(config: &Configuration) -> Result<Vec<u8>> {
+    Ok(serde_json::to_vec(&Preset {
+        grid_base: 1,
+        configuration: config,
+    })?)
+}
+
+pub(super) fn decode_preset(bytes: &[u8]) -> Result<Configuration> {
+    let config = if let Ok(preset) = serde_json::from_slice::<Preset<Configuration>>(bytes) {
+        ensure!(
+            preset.grid_base == 1,
+            "Unsupported grid numbering in preset."
+        );
+        preset.configuration
+    } else {
+        let old: Configuration =
+            serde_json::from_slice(bytes).context("Choose a Runes desktop preset")?;
+        old.from_zero_based_grids()?
+    };
+    config.validate()?;
+    Ok(config)
+}
+
 pub enum Action {
     Editing,
     Apply(Box<Configuration>),
@@ -13,6 +42,7 @@ pub enum Action {
 
 pub struct Editor {
     draft: Configuration,
+    lists: ListEdits,
     processing: bool,
     status: String,
     error: bool,
@@ -22,34 +52,98 @@ fn integer(ui: &mut Ui, value: &mut usize) {
     ui.add(DragValue::new(value).range(1..=1 << 23).speed(0.2));
 }
 
-fn sequence(ui: &mut Ui, name: &str, source: &mut Sequence, min: u32, max: u32) {
+type ListEdits = std::collections::HashMap<&'static str, String>;
+
+#[test]
+fn pasted_cycles_retain_order_and_bounds() {
+    assert_eq!(parse_list("123456789", true, 1, 9), Some((1..=9).collect()));
+    assert_eq!(
+        parse_list("7, 3,9,1,5,8,2,6,4", true, 1, 9),
+        Some(vec![7, 3, 9, 1, 5, 8, 2, 6, 4])
+    );
+    assert_eq!(
+        parse_list("17, 500, 0", false, 0, u32::MAX),
+        Some(vec![17, 500, 0])
+    );
+    assert_eq!(parse_list("1,0", true, 1, 9), None);
+    assert_eq!(parse_list("1,", true, 1, 9), None);
+}
+
+fn parse_list(text: &str, grid: bool, min: u32, max: u32) -> Option<Vec<u32>> {
+    if grid {
+        if let Some(values) = runes_cli::compact_grid_list(text, max) {
+            return Some(values);
+        }
+    }
+    text.split(',')
+        .map(|s| {
+            s.trim()
+                .parse::<u32>()
+                .ok()
+                .filter(|v| (min..=max).contains(v))
+        })
+        .collect()
+}
+
+fn sequence(
+    ui: &mut Ui,
+    lists: &mut ListEdits,
+    name: &'static str,
+    source: &mut Sequence,
+    min: u32,
+    max: u32,
+) {
     ui.push_id(name, |ui| {
         ui.horizontal(|ui| {
             ui.add_sized([120., 32.], Label::new(name));
-            let list_label = if name == "Starting grid" {
-                "Pick one from list"
-            } else {
-                "Repeating list"
-            };
+            let grid_selector = matches!(name, "Starting grid" | "Grid per hop");
             let selected = match source {
                 Sequence::Fixed(_) => "Fixed",
                 Sequence::Range(..) => "Random range",
-                Sequence::Repeat(_) => list_label,
+                Sequence::Repeat(_) => "Repeating list",
+                Sequence::Shuffle(_) => "Shuffled list",
+                Sequence::ShuffledGrids => "Shuffle all grids",
             };
             ComboBox::from_id_salt("type")
                 .selected_text(selected)
                 .width(149.)
                 .show_ui(ui, |ui| {
                     let initial = if name == "Hop count" { 4 } else { max };
-                    for (label, new) in [
-                        ("Fixed", Sequence::Fixed(min)),
-                        ("Random range", Sequence::Range(min, initial)),
-                        (list_label, Sequence::Repeat(vec![min])),
+                    for label in [
+                        "Fixed",
+                        "Random range",
+                        "Repeating list",
+                        "Shuffled list",
+                        "Shuffle all grids",
                     ] {
+                        if label == "Shuffle all grids" && !grid_selector {
+                            continue;
+                        }
                         if ui.selectable_label(selected == label, label).clicked()
                             && selected != label
                         {
-                            *source = new;
+                            if !matches!(source, Sequence::Repeat(_) | Sequence::Shuffle(_)) {
+                                lists.remove(name);
+                            }
+                            *source = match label {
+                                "Fixed" => Sequence::Fixed(min),
+                                "Random range" => Sequence::Range(min, initial),
+                                "Shuffle all grids" => Sequence::ShuffledGrids,
+                                _ => {
+                                    let list = match source {
+                                        Sequence::Shuffle(list) | Sequence::Repeat(list) => {
+                                            std::mem::take(list)
+                                        }
+                                        Sequence::ShuffledGrids if max <= 9 => (1..=max).collect(),
+                                        _ => vec![min],
+                                    };
+                                    if label == "Shuffled list" {
+                                        Sequence::Shuffle(list)
+                                    } else {
+                                        Sequence::Repeat(list)
+                                    }
+                                }
+                            };
                         }
                     }
                 });
@@ -57,34 +151,36 @@ fn sequence(ui: &mut Ui, name: &str, source: &mut Sequence, min: u32, max: u32) 
                 ui.add(DragValue::new(v).range(min..=max).speed(0.25));
             };
             match source {
+                Sequence::ShuffledGrids => {
+                    ui.label(format!("1–{max}  ·  shuffle once, then repeat"));
+                }
                 Sequence::Fixed(v) => number(ui, v),
                 Sequence::Range(lo, hi) => {
                     number(ui, lo);
                     ui.label("to");
                     number(ui, hi);
                 }
-                Sequence::Repeat(list) => {
-                    ScrollArea::horizontal()
-                        .id_salt("sequence")
-                        .max_width(255.)
-                        .show(ui, |ui| {
-                            for v in list.iter_mut() {
-                                number(ui, v);
-                            }
-                        });
-                    if ui
-                        .small_button("+")
-                        .on_hover_text("Append a value")
-                        .clicked()
-                    {
-                        list.push(min);
+                Sequence::Repeat(list) | Sequence::Shuffle(list) => {
+                    let text = lists.entry(name).or_insert_with(|| {
+                        list.iter()
+                            .map(u32::to_string)
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    });
+                    let field = ui.add_sized(
+                        [264., 32.],
+                        TextEdit::singleline(text).hint_text("Comma-separated numbers"),
+                    );
+                    if field.changed() {
+                        // Invalid drafts must fail validation instead of applying stale values.
+                        *list = parse_list(text, grid_selector, min, max).unwrap_or_default();
                     }
-                    if ui
-                        .add_enabled(list.len() > 1, Button::new("−").small())
-                        .on_hover_text("Remove last value")
-                        .clicked()
-                    {
-                        list.pop();
+                    if list.is_empty() || list.iter().any(|v| !(min..=max).contains(v)) {
+                        ui.colored_label(RED, "Invalid list").on_hover_text(format!(
+                            "Use comma-separated numbers from {min} to {max}."
+                        ));
+                    } else {
+                        ui.label(format!("{} values", list.len()));
                     }
                 }
             }
@@ -92,11 +188,11 @@ fn sequence(ui: &mut Ui, name: &str, source: &mut Sequence, min: u32, max: u32) 
     });
 }
 
-fn layout_panel(ui: &mut Ui, config: &mut Configuration) {
+fn layout_panel(ui: &mut Ui, config: &mut Configuration, lists: &mut ListEdits) {
     let layout = &mut config.layout;
     let grid_max = |c: usize, r: usize, n: usize| {
         let count = c.saturating_mul(r).saturating_mul(n);
-        count.saturating_sub(1).min(u32::MAX as usize) as u32
+        count.min(u32::MAX as usize) as u32
     };
     let previous = grid_max(layout.columns, layout.rows, layout.regions);
     ui.horizontal_wrapped(|ui| {
@@ -115,11 +211,19 @@ fn layout_panel(ui: &mut Ui, config: &mut Configuration) {
     });
     let max = grid_max(layout.columns, layout.rows, layout.regions);
     if previous != max {
-        if config.start == Sequence::Range(0, previous) {
-            config.start = Sequence::Range(0, max);
+        for name in ["Starting grid", "Grid per hop"] {
+            if lists
+                .get(name)
+                .is_some_and(|s| runes_cli::compact_grid_list(s, previous).is_some())
+            {
+                lists.remove(name);
+            }
         }
-        if config.movement == Movement::Switch(Sequence::Range(0, previous)) {
-            config.movement = Movement::Switch(Sequence::Range(0, max));
+        if config.start == Sequence::Range(1, previous) {
+            config.start = Sequence::Range(1, max);
+        }
+        if config.movement == Movement::Switch(Sequence::Range(1, previous)) {
+            config.movement = Movement::Switch(Sequence::Range(1, max));
         }
     }
     ui.horizontal(|ui| {
@@ -136,20 +240,20 @@ fn layout_panel(ui: &mut Ui, config: &mut Configuration) {
             .clicked()
             && continuous
         {
-            config.movement = Movement::Switch(Sequence::Range(0, max));
+            config.movement = Movement::Switch(Sequence::Range(1, max));
         }
     });
     ui.separator();
-    sequence(ui, "Starting grid", &mut config.start, 0, max);
+    sequence(ui, lists, "Starting grid", &mut config.start, 1, max);
     if let Movement::Switch(s) = &mut config.movement {
-        sequence(ui, "Grid per hop", s, 0, max);
+        sequence(ui, lists, "Grid per hop", s, 1, max);
     }
-    sequence(ui, "Hop count", &mut config.hops, 1, 1 << 26);
-    sequence(ui, "Direction", &mut config.directions, 1, 8);
-    sequence(ui, "Distance", &mut config.distances, 0, u32::MAX);
+    sequence(ui, lists, "Hop count", &mut config.hops, 1, 1 << 26);
+    sequence(ui, lists, "Direction", &mut config.directions, 1, 8);
+    sequence(ui, lists, "Distance", &mut config.distances, 0, u32::MAX);
     ui.label(
         RichText::new(format!(
-            "One starting grid per message. Choose a grid from 0 to {max}, or draw once from a range or list."
+            "Grids 1–{max}. Starting grid and hop count advance per symbol. Direction and distance advance per hop."
         ))
         .color(MUTED),
     );
@@ -320,6 +424,7 @@ impl Editor {
     pub fn new(config: &Configuration) -> Self {
         Self {
             draft: config.clone(),
+            lists: ListEdits::new(),
             processing: false,
             status: String::new(),
             error: false,
@@ -333,10 +438,8 @@ impl Editor {
         if load {
             if let Some(path) = dialog.set_title("Load a preset").pick_file() {
                 let bytes = read_file(&path, 128 << 20)?;
-                let config: Configuration =
-                    serde_json::from_slice(&bytes).context("Choose a Runes desktop preset")?;
-                config.validate()?;
-                self.draft = config;
+                self.draft = decode_preset(&bytes)?;
+                self.lists.clear();
                 self.status = "Preset loaded. Click Apply to use it.".into();
             }
         } else {
@@ -346,7 +449,7 @@ impl Editor {
                 .set_file_name("Runes preset.json")
                 .save_file()
             {
-                let bytes = serde_json::to_vec(&self.draft)?;
+                let bytes = encode_preset(&self.draft)?;
                 ensure!(
                     bytes.len() <= 128 << 20,
                     "This preset exceeds the file limit."
@@ -394,7 +497,7 @@ impl Editor {
                     let result = passes_panel(ui, frame, &mut self.draft.passes);
                     self.report(result);
                 } else {
-                    layout_panel(ui, &mut self.draft);
+                    layout_panel(ui, &mut self.draft, &mut self.lists);
                 }
             });
         ui.separator();
@@ -411,7 +514,9 @@ impl Editor {
             Err(Error::ResourceLimit) => {
                 "Reduce the grid size, region count or pass settings to fit Core limits."
             }
-            Err(_) => "Check range order, pass order, token IDs and duplicate dictionary entries.",
+            Err(_) => {
+                "Check list values, ranges, pass order, token IDs and duplicate dictionary entries."
+            }
         };
         self.error = true;
         self.status = message.into();

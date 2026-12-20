@@ -3,8 +3,8 @@ RUNES DESKTOP FOR WINDOWS x64
 Extract the ZIP and double-click Runes.exe. The program includes Runes Core
 and the built-in English dictionary. No installation or terminal is needed.
 
-This update reads messages from the previous release. Install the update
-on both computers before exchanging new messages. Keep your existing key.
+This update reads messages from both earlier releases. Use the updated
+app on both computers before exchanging new messages. Keep your existing key.
 
 FIRST MESSAGE
 
@@ -56,14 +56,21 @@ Grids & movement
   Set the width and height in cells, grids across and down per region, and
   region count. Continuous movement crosses seams inside the chosen region.
   Switch grids per hop chooses a grid for each movement. Grids are numbered
-  from zero, left to right across rows, then by region.
+  from 1, left to right across rows, then by region.
 
-  Click a number to type or drag it to adjust. Choose a fixed value, an
-  inclusive random range or a repeating list. Use + and - to change the
-  list length. Runes uses one starting grid for the entire message. You
-  can fix it or let Runes choose once from a range or list. Saved lists
-  of starting grids now work as choices. Hop count varies per spatial digit.
-  Direction, distance and optional grid selection advance per hop.
+  Starting grid defaults to Shuffle all grids. Runes shuffles the grid
+  numbers once per message and repeats that order. For your own order,
+  choose Repeating list and paste 7,3,9,1,5,8,2,6,4. With nine grids you
+  can also enter 123456789. Old desktop presets convert automatically
+  to the new grid numbers. Old starting lists now cycle in order.
+
+  Each setting accepts a fixed value, an inclusive random range, a repeating
+  list or a shuffled list. A shuffled list is shuffled once, then repeated.
+  Click a number to type or drag to adjust it. Separate list values with
+  commas. Starting grid and hop count advance once per spatial symbol.
+  Direction, distance and optional grid selection advance once per hop.
+  Each list repeats independently. Preprocessing can turn one typed
+  character into several spatial symbols. Spaces are preserved.
   Directions run clockwise from 1 (north) to 8 (northwest).
 
   Each walk produces the symbol it lands on. Runes includes the ending

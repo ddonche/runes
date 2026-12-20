@@ -37,9 +37,9 @@ Shell redirection opens the destination itself. Use `-o` for the CLI's overwrite
 
 ## Configure encryption
 
-With no settings, Core uses nine shuffled 9×9 grids in a continuous 3×3 arrangement, one starting grid for the whole message and 1–4 hops per spatial digit. It uses all eight directions, generated distances from 1 through 4,294,967,295, variable English substitutions and four representations per token.
+With no settings, Core uses nine shuffled 9×9 grids in a continuous 3×3 arrangement. It shuffles the starting order of grids 1 through 9 once per message and cycles through the order. Each spatial symbol gets 1–4 hops. The defaults use all eight directions, generated distances from 1 through 4,294,967,295, variable English substitutions and four representations per token.
 
-Each spatial walk emits its landing symbol. The encrypted instructions contain the starting grid and the ending grids. Both current applications can open messages from the previous release. Use the updated CLI or desktop app to open new messages. Key files are unchanged.
+Each spatial walk emits its landing symbol. The encrypted instructions contain the sequence settings and ending grids. Both current applications read both earlier integrated formats. Use the updated CLI or desktop app to open new messages. Key files are unchanged. When migrating older CLI flags or JSON files, add one to every explicit starting or switching grid number, including both bounds of a range. Leave `auto` unchanged.
 
 Try the included JSON settings and override the hop count. Decryption uses the same command for every configuration.
 
@@ -48,10 +48,10 @@ Try the included JSON settings and override the hop count. Decryption uses the s
 .\runes.exe decrypt -k shared.key -i region.runes
 ```
 
-To switch grids on individual hops, use `--switch`. This example has four grids numbered 0–3.
+To switch grids on individual hops, use `--switch`. This example has four grids numbered 1–4.
 
 ```powershell
-.\runes.exe encrypt -k shared.key --grid 7x11 --region 2x1 --regions 2 --start '0,3' --switch '1,2,0,3' --hops '7,3,4,1,2' --directions 'N,NE,E,SE,S,SW,W,NW' --distances '1,17,2,5,500' --pass none -t 'GOBLIN' -o switched.runes
+.\runes.exe encrypt -k shared.key --grid 7x11 --region 2x1 --regions 2 --start '1,4' --switch '2,3,1,4' --hops '7,3,4,1,2' --directions 'N,NE,E,SE,S,SW,W,NW' --distances '1,17,2,5,500' --pass none -t 'GOBLIN' -o switched.runes
 .\runes.exe decrypt -k shared.key -i switched.runes
 ```
 
@@ -60,13 +60,15 @@ To switch grids on individual hops, use `--switch`. This example has four grids 
 | `--grid 9x9` | Width × height in cells per grid |
 | `--region 3x3` | Grid columns × rows in each region |
 | `--regions 2` | Number of regions |
-| `--start auto` | One starting grid per message. Use `auto`, a zero-based grid number, an inclusive range or a list of choices. A list such as `0,3` chooses once between grid 0 and grid 3 |
-| `--switch auto` | Grid per hop. Use `auto`, a sequence, or `off` for continuous movement with flanking at the outer boundary |
+| `--start auto` | Cycle through all grids in a shuffled order. Use `9` for a fixed grid, `1..9` for a fresh draw per symbol or `7,3,9,1,5,8,2,6,4` to cycle in that order. Nine-grid layouts also accept `123456789` |
+| `--switch auto` | Grid per hop. Use `auto` for fresh draws, `shuffle` for a shuffled cycle, a sequence, or `off` for continuous movement with flanking at the outer boundary |
 | `--hops '2..6'` | Positive hop count per position |
 | `--directions 'N,E,S,W'` | Direction per hop. Numbers 1–8 run clockwise from north |
 | `--distances '1,17,500'` | Distance per hop in 0–4,294,967,295. Zero consumes the hop |
 
-A sequence can be fixed (`3`), an inclusive generated range (`1..8`) or a repeating list (`7,3,4,1,2`). Hop lists advance across position boundaries. Quote comma-separated lists in PowerShell. Use `--config` or `-c` with a UTF-8 JSON object using the flag names without dashes. Values are strings except for `regions` (integer) and `passes` (array of strings). Omitted fields use Core defaults. Command-line values override the file. Run `.\runes.exe encrypt --help` for a summary.
+Each setting supports a fixed value (`3`), an inclusive generated range (`1..8`), a repeating list (`7,3,4,1,2`) or a list shuffled once per message and then repeated (`shuffle:7,3,4,1,2`). Starting grid and hop count advance once per spatial symbol. Other lists advance once per hop across symbol boundaries. Each list cycles independently.
+
+Quote comma-separated lists in PowerShell. Use `--config` or `-c` with a UTF-8 JSON object using the flag names without dashes. Values are strings except for `regions` (integer) and `passes` (array of strings). Omitted fields use Core defaults. Command-line values override the file. Run `.\runes.exe encrypt --help` for a summary.
 
 ## Dictionaries and ordered passes
 

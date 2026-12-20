@@ -10,7 +10,7 @@ Extract the ZIP and double-click **Runes.exe**. No installer, terminal or develo
 
 The default settings are ready to use. **Advanced settings** lets you save and load presets, change grids and movement, and arrange dictionary and preprocessing passes. The recipient needs only the complete ciphertext and the matching key. Keep the key file private and backed up. The current plaintext limit is 8 MiB, with additional Core work limits for expensive configurations.
 
-**Upgrading** — Keep your existing keys. The updated desktop and CLI open earlier integrated messages. Both computers need the update to read new messages. Existing presets with a list of starting grids now choose one entry for the whole message.
+**Upgrading** — Keep your keys. The desktop and CLI open both earlier integrated message formats. Use the update on both computers for new messages. Desktop presets convert their grid numbering automatically. For older CLI configurations and Rust code, add one to each explicit starting or switching grid number. Lists now repeat in order.
 
 Runes is an experimental spatial cipher. Its confidentiality remains an open research question. The desktop and command-line programs both call the [integrated Rust Core](crates/runes-core/src/runes/mod.rs) directly and share the same 32-byte key files and authenticated message format.
 
@@ -51,13 +51,13 @@ fn round_trip(bytes: &[u8], key: &[u8; 32]) -> Result<Vec<u8>, runes_core::Error
 }
 ```
 
-The default uses a continuous 27×27 region of nine independently seeded 9×9 grids. Runes chooses one starting grid per message. Each spatial digit gets its own 1–4 hops, eight possible directions and distances from 1 through 2³²−1. A walk crosses internal seams and flanks at the ends of the full row, column or finite diagonal. The spatial ciphertext contains the symbols occupying the landing cells. The [integrated message format](specifications/integrated-v2.md) records the ending grids inside the encrypted instructions.
+The default uses a continuous 27×27 region of nine independently seeded 9×9 grids. Runes shuffles grids 1–9 once per message and repeats that starting order. Each spatial symbol advances the starting sequence one place and gets 1–4 hops, eight possible directions and distances from 1 through 2³²−1. A walk crosses internal seams and flanks at the ends of the full row, column or finite diagonal. The spatial ciphertext contains the symbols occupying the landing cells. The [integrated message format](specifications/integrated-v3.md) keeps the starting sequence instructions and ending grids inside the encrypted record.
 
-Runes encrypts the data spatially. A fresh 19-byte salt and the shared key reproduce the grid shuffles, walks, preprocessing choices and instruction placement using separate HKDF-SHA256 roles. ChaCha20-Poly1305 encrypts the configuration, resolved start and packed ending-grid identifiers. Its associated data binds the format context, salt, embedded length and ordered spatial ciphertext. The receiver authenticates the record before interpreting it or reversing any walk. Preserve the exact UTF-8 string.
+Runes encrypts the data spatially. A fresh 19-byte salt and the shared key reproduce the grid shuffles, starting order, walks, preprocessing choices and instruction placement using separate HKDF-SHA256 roles. ChaCha20-Poly1305 encrypts the configuration and packed ending-grid identifiers. Its associated data binds the format context, salt, embedded length and ordered spatial ciphertext. The receiver authenticates the record before interpreting it or reversing any walk. Preserve the exact UTF-8 string.
 
 ### Configuring the cipher
 
-The configuration is needed only at encryption. This example selects two regions of six rectangular grids each and uses repeating directions and distances. The start sequence uses zero-based grid numbers across all regions. The example also shows a custom UTF-8 and binary dictionary and a second pass matching the first two new token IDs.
+The configuration is needed only at encryption. This example selects two regions of six rectangular grids each and uses repeating directions and distances. Grid numbers run from 1 to 12 across both regions. The example also shows a custom UTF-8 and binary dictionary and a second pass matching the first two new token IDs.
 
 ```rust
 use runes_core::runes::{Configuration, Dictionary, Layout, Movement, Pass, Sequence, Tokenization};
@@ -65,7 +65,7 @@ use runes_core::runes::{Configuration, Dictionary, Layout, Movement, Pass, Seque
 let config = Configuration {
     layout: Layout { width: 9, height: 12, columns: 3, rows: 2, regions: 2 },
     movement: Movement::Continuous,
-    start: Sequence::Range(0, 11),
+    start: Sequence::ShuffledGrids,
     hops: Sequence::Repeat(vec![7, 3, 4, 1, 2]),
     directions: Sequence::Repeat(vec![1, 2, 5, 4, 6, 3, 7, 8]),
     distances: Sequence::Repeat(vec![1, 17, 2, 5, 500]),
@@ -87,7 +87,7 @@ let config = Configuration {
 };
 ```
 
-- For `start`, a fixed grid applies to the entire message. A range or list supplies choices for a single draw. Hop counts advance per spatial digit. Direction, distance and optional `Movement::Switch` grid selections advance per hop across digit boundaries. Directions 1–8 are clockwise from north. Zero distance consumes the hop. Switching carries the current ID into the selected arrangement before moving.
+- Starting grid and hop count advance per spatial symbol. Direction, distance and optional `Movement::Switch` grid selections advance per hop across symbol boundaries. Each can be fixed, generated from a range, repeated or shuffled once and repeated. Directions 1–8 are clockwise from north. Zero distance consumes the hop. Switching carries the current ID into the selected arrangement before moving.
 - The default [English vocabulary](crates/runes-core/src/runes/english-v1.txt) has 1,510 ordered entries plus seven whitespace and punctuation patterns. Variable tokenization chooses among all matching prefixes and the literal. Longest-match mode takes the longest available sequence. Literals preserve all 256 byte values. New IDs start at the preceding vocabulary size. Passes reverse in last-to-first order.
 - Each representation adds a multiple of the preceding vocabulary size to a token ID. The default offers four choices. Dummy and padding passes each reserve their own removable ID. The number of grid digits adapts to the vocabulary and grid area. The visible alphabet always has 81 glyphs.
 - The default emits three landing symbols per token and packs two ending-grid numbers per protected byte. Custom settings and dictionary contents travel inside the protected instructions. Tokenization and padding affect the visible message length.

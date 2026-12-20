@@ -21,14 +21,10 @@ fn codec() -> impl Options {
 }
 
 pub(super) fn serialize(config: &Configuration) -> Result<Vec<u8>, Error> {
-    if let Sequence::Fixed(start) = config.start {
-        let mut standard = Configuration::revision_one();
-        standard.start = config.start.clone();
-        if *config == standard && start < 9 {
-            return Ok(vec![2, 0, start as u8]);
-        }
+    if *config == Configuration::revision_three() {
+        return Ok(vec![3, 0]);
     }
-    let mut bytes = vec![2, 1, 0, 0, 0];
+    let mut bytes = vec![3, 1, 0, 0, 0];
     codec()
         .serialize_into(&mut bytes, config)
         .map_err(|_| Error::ResourceLimit)?;
@@ -51,20 +47,24 @@ pub(super) fn parse(record: &[u8]) -> Result<(Configuration, Option<&[u8]>), Err
     };
     match record {
         [1, 0] => Ok((Configuration::revision_one(), None)),
-        [1, 1, data @ ..] => Ok((custom(data)?, None)),
+        [1, 1, data @ ..] => Ok((custom(data)?.from_zero_based_grids()?, None)),
         [2, 0, start, ends @ ..] if *start < 9 => {
             let mut config = Configuration::revision_one();
-            config.start = Sequence::Fixed(u32::from(*start));
+            config.start = Sequence::Fixed(u32::from(*start) + 1);
             Ok((config, Some(ends)))
         }
-        [2, 1, a, b, c, data @ ..] => {
+        [3, 0, ends @ ..] => Ok((Configuration::revision_three(), Some(ends))),
+        [version @ (2 | 3), 1, a, b, c, data @ ..] => {
             let size = u32::from_le_bytes([*a, *b, *c, 0]) as usize;
             let (encoded, ends) = data
                 .split_at_checked(size)
                 .ok_or(Error::InvalidCiphertext)?;
-            let config = custom(encoded)?;
-            if !matches!(config.start, Sequence::Fixed(_)) {
-                return Err(Error::InvalidCiphertext);
+            let mut config = custom(encoded)?;
+            if *version == 2 {
+                if !matches!(config.start, Sequence::Fixed(_)) {
+                    return Err(Error::InvalidCiphertext);
+                }
+                config = config.from_zero_based_grids()?;
             }
             Ok((config, Some(ends)))
         }

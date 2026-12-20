@@ -20,13 +20,13 @@ pub(crate) struct Settings {
     /// Number of regions.
     #[arg(long)]
     regions: Option<usize>,
-    /// One starting grid per message. Use auto, a grid number, a range or a list of choices.
-    #[arg(long, value_name = "GRID")]
+    /// Starting grid per symbol. Auto shuffles grids 1..N once and cycles. Lists repeat.
+    #[arg(long, value_name = "SEQ")]
     start: Option<String>,
     /// Switch grids per hop using a sequence or auto. Use off for continuous flanking.
     #[arg(long, value_name = "SEQ")]
     switch: Option<String>,
-    /// Hops per position. Sequences accept a fixed value, 1..4 or a list like 7,3,4,1,2.
+    /// Hops per symbol. Use a fixed value, 1..4, 7,3,4,1,2 or shuffle:7,3,4,1,2.
     #[arg(long, value_name = "SEQ")]
     hops: Option<String>,
     /// Direction per hop, e.g. N,NE,E,SE,S,SW,W,NW or 1..8.
@@ -72,7 +72,11 @@ fn sequence(value: &str, field: &str, min: u32, max: u32) -> Result<Sequence> {
         );
         Ok(n)
     };
-    if let Some((lo, hi)) = value.split_once("..") {
+    if let Some(list) = value.strip_prefix("shuffle:") {
+        Ok(Sequence::Shuffle(
+            list.split(',').map(number).collect::<Result<_>>()?,
+        ))
+    } else if let Some((lo, hi)) = value.split_once("..") {
         let (lo, hi) = (number(lo)?, number(hi)?);
         ensure!(lo <= hi, "reversed range for {field}");
         Ok(Sequence::Range(lo, hi))
@@ -86,10 +90,14 @@ fn sequence(value: &str, field: &str, min: u32, max: u32) -> Result<Sequence> {
 }
 
 fn grid_sequence(value: &str, field: &str, last: u32) -> Result<Sequence> {
-    if value == "auto" {
-        Ok(Sequence::Range(0, last))
+    if value == "shuffle" || (value == "auto" && field == "start") {
+        Ok(Sequence::ShuffledGrids)
+    } else if value == "auto" {
+        Ok(Sequence::Range(1, last))
+    } else if let Some(list) = runes_cli::compact_grid_list(value, last) {
+        Ok(Sequence::Repeat(list))
     } else {
-        sequence(value, field, 0, last)
+        sequence(value, field, 1, last)
     }
 }
 
@@ -166,7 +174,7 @@ impl Settings {
             .columns
             .checked_mul(layout.rows)
             .and_then(|n| n.checked_mul(layout.regions))
-            .and_then(|n| n.checked_sub(1))
+            .filter(|&n| n > 0)
             .and_then(|n| u32::try_from(n).ok())
             .context("invalid number of grids")?;
         config.start = grid_sequence(

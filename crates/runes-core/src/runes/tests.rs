@@ -10,6 +10,8 @@ fn landing_labels_are_the_payload_and_grid_ids_are_protected() {
         Sequence::Fixed(4),
         Sequence::Range(3, 5),
         Sequence::Repeat(vec![4, 5, 3]),
+        Sequence::Shuffle(vec![3, 5, 4]),
+        Sequence::ShuffledGrids,
     ] {
         let config = Configuration {
             start,
@@ -22,23 +24,38 @@ fn landing_labels_are_the_payload_and_grid_ids_are_protected() {
         let text = encrypt(&[17; 12], &key, &config).unwrap();
         let opened = message::open(&text, &key).unwrap();
         let (resolved, ends) = message::parse(&opened.record).unwrap();
-        let Sequence::Fixed(grid) = resolved.start else {
-            panic!("expected one fixed start")
-        };
-        assert_eq!(grid, config.start.message_start(&opened.keys).unwrap());
-        assert!((3..=5).contains(&grid));
-        assert_eq!(ends.unwrap(), &[grid as u8 * 0x11; 12]);
+        assert_eq!(resolved, config);
+        let grids: Vec<_> = (0..24)
+            .map(|i| message::read_grid(ends.unwrap(), i, 4) + 1)
+            .collect();
+        match config.start {
+            Sequence::Fixed(_) => assert_eq!(grids, [4; 24]),
+            Sequence::Range(..) => assert!(grids.iter().all(|g| (3..=5).contains(g))),
+            Sequence::Repeat(_) => assert_eq!(grids, [4, 5, 3].repeat(8)),
+            Sequence::Shuffle(_) => {
+                assert_eq!(grids, grids[..3].repeat(8));
+                let mut cycle = grids[..3].to_vec();
+                cycle.sort();
+                assert_eq!(cycle, [3, 4, 5]);
+            }
+            Sequence::ShuffledGrids => {
+                assert_eq!(grids[..15], grids[9..]);
+                let mut cycle = grids[..9].to_vec();
+                cycle.sort();
+                assert_eq!(cycle, (1..=9).collect::<Vec<_>>());
+            }
+        }
         assert_eq!(opened.payload, [0, 17].repeat(12));
         assert_eq!(decrypt(&text, &key).unwrap(), [17; 12]);
     }
 }
 
 #[test]
-fn default_record_has_one_start_and_one_private_grid_per_walk() {
+fn default_record_has_a_cycle_recipe_and_one_private_grid_per_walk() {
     let key = [23; 32];
     let text = encrypt(&[0], &key, &Configuration::default()).unwrap();
     let opened = message::open(&text, &key).unwrap();
-    assert!(matches!(opened.record.as_slice(), [2, 0, 0..=8, _, 0..=8]));
+    assert!(matches!(opened.record.as_slice(), [3, 0, _, 0..=8]));
     assert_eq!(opened.payload.len(), 3);
     assert_eq!(decrypt(&text, &key).unwrap(), [0]);
 }
@@ -70,7 +87,7 @@ fn exact_instruction_only_vector_from_node_crypto_and_lab_placement() {
     let key = [0x55; 32];
     let salt = [0x77; 19];
     let keys = Keys::new(&key, &salt);
-    let config = Configuration::default();
+    let config = Configuration::revision_one();
     let record = vec![1, 0];
     assert_eq!(
         message::seal(&keys, &salt, record, &cells).unwrap(),
@@ -156,7 +173,8 @@ fn authenticated_invalid_endpoints_and_unknown_records_fail_closed() {
         (vec![2, 0, 0, 0x0f, 0], vec![0; 3]), // invalid ending grid
         (vec![2, 0, 0, 0, 0, 0], vec![0; 3]), // surplus grid data
         (vec![2, 1, 10, 0, 0], vec![]),       // truncated custom config
-        (vec![3, 0], vec![]),
+        (vec![3, 0], vec![0; 3]),             // missing ending grids
+        (vec![4, 0], vec![]),
         (vec![1, 1, 0], vec![]),
     ]
     .into_iter()

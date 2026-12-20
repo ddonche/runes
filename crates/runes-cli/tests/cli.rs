@@ -37,6 +37,43 @@ fn rejected(dir: &Path, args: &[&str], input: &[u8]) {
 }
 
 #[test]
+fn grid_cycles_and_shuffles_work_in_separate_processes() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    success(dir, &["keygen", "-o", "shared.key"], &[]);
+    for start in [
+        "123456789",
+        "7,3,9,1,5,8,2,6,4",
+        "shuffle:9,5,1",
+        "auto",
+        "9",
+    ] {
+        let input = b"GOBLIN SAY HELLO";
+        let sealed = success(
+            dir,
+            &[
+                "encrypt",
+                "-k",
+                "shared.key",
+                "--start",
+                start,
+                "--hops",
+                "3,1,4,2,7",
+                "--directions",
+                "shuffle:N,S,W,E",
+                "--distances",
+                "17,500,3,92,1,235",
+            ],
+            input,
+        );
+        assert_eq!(
+            success(dir, &["decrypt", "-k", "shared.key"], &sealed),
+            input
+        );
+    }
+}
+
+#[test]
 fn saved_key_reuse_pipes_text_and_direct_core_compatibility() {
     let tmp = tempfile::tempdir().unwrap();
     let dir = tmp.path();
@@ -76,7 +113,7 @@ fn saved_key_reuse_pipes_text_and_direct_core_compatibility() {
                 "--start",
                 "1,3",
                 "--switch",
-                "0,1,3",
+                "1,2,4",
                 "--hops",
                 "7,3,4,1,2",
                 "--directions",
@@ -107,7 +144,7 @@ fn another_directory_needs_only_key_and_message() {
     fs::write(
         settings.join("custom.json"),
         r#"{
-      "grid":"12x7","region":"2x3","regions":2,"start":"0..11","hops":"0",
+      "grid":"12x7","region":"2x3","regions":2,"start":"1..12","hops":"0",
       "directions":"1..8","distances":"0..4294967295",
       "passes":["dict-longest:words.txt","tokens-longest:pairs.json","bytes:bytes.json",
                 "representations:4097","dummies:2","pad:32"]
@@ -176,7 +213,9 @@ fn failures_preserve_files_and_emit_no_plaintext() {
         ("--pass", "pad:0"),
         ("--grid", "0x1"),
         ("--directions", "UP"),
-        ("--start", "9"),
+        ("--start", "0"),
+        ("--start", "10"),
+        ("--start", "shuffle:1,0,3"),
         ("--hops", "5..1"),
         ("--distances", "1,,2"),
         ("--pass", "unknown"),
