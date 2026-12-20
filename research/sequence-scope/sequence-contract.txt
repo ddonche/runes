@@ -1,0 +1,7 @@
+running 4 tests
+test different_lengths_and_counts_above_four_round_trip ... ok
+test same_valid_list_can_be_copied_into_all_five_fields ... ok
+test seven_literal_digits_are_valid_distances ... ok
+test v3_rejects_out_of_domain_literals_without_remapping ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
