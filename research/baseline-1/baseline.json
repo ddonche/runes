@@ -1,0 +1,83 @@
+{
+  "designation": "Runes Experimental Baseline 1",
+  "tag": "runes-experimental-baseline-1",
+  "commit": "b40974f5f5e6d7e1b918cf3f23c6fc012003b40b",
+  "tree": "e36de6b0ffd76703cba76058b91ceec6ebe3ea89",
+  "specifications": [
+    "specifications/integrated-v3.md",
+    "specifications/integrated-v2.md",
+    "specifications/named-sequences.md"
+  ],
+  "api": [
+    "runes_core::runes::encrypt",
+    "runes_core::runes::decrypt"
+  ],
+  "frozen_paths": [
+    "Cargo.toml",
+    "Cargo.lock",
+    "crates/runes-core",
+    "crates/runes-cli",
+    "crates/runes-desktop",
+    "crates/runes-lab/src",
+    "crates/runes-lab/Cargo.toml",
+    "specifications",
+    "dist/Runes-Desktop-windows-x86_64.zip",
+    "dist/runes-windows-x86_64.zip"
+  ],
+  "sha256": {
+    "dist/Runes-Desktop-windows-x86_64.zip": "B6FBD471AAF0055246361BC76EE309B9643C21D1160FF50FDE93357902FC335D",
+    "dist/runes-windows-x86_64.zip": "4780E7A56966ABC5D9B2C5D91AEB6E22F4A3E58DF9F6055766AC6C6E2CC79D9D",
+    "research/baseline-1/fixtures/random.bin": "3E0DCE370F13178215E1A4C7889EC7D13267488259F1AE99C5D01B8274B3E98C",
+    "research/baseline-1/fixtures/gradient.pgm": "1A18C66C5CC77079200DBE37B7EC61934CBB11392EE9B15875021C06438B8B40"
+  },
+  "default_configuration": {
+    "layout": {
+      "width": 9,
+      "height": 9,
+      "columns": 3,
+      "rows": 3,
+      "regions": 1
+    },
+    "movement": "Continuous",
+    "start": "ShuffledGrids",
+    "hops": {
+      "Range": [
+        1,
+        4
+      ]
+    },
+    "directions": {
+      "Range": [
+        1,
+        8
+      ]
+    },
+    "distances": {
+      "Range": [
+        1,
+        4294967295
+      ]
+    },
+    "passes": [
+      {
+        "Substitute": {
+          "dictionary": "EnglishV1",
+          "selection": "Variable"
+        }
+      },
+      {
+        "Representations": 4
+      }
+    ],
+    "sources": []
+  },
+  "switching_override": {
+    "movement": {
+      "Switch": "ShuffledGrids"
+    }
+  },
+  "test_keys_hex": {
+    "public_fixture": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+    "wrong_key": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a"
+  }
+}

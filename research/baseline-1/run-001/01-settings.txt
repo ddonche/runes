@@ -1,0 +1,5 @@
+
+running 1 test
+test revision_three_desktop_defaults_are_pinned ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s

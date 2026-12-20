@@ -10,7 +10,9 @@ Extract the ZIP and double-click **Runes.exe**. No installer, terminal or develo
 
 The default settings are ready to use. **Advanced settings** lets you save and load presets, change grids and movement, and arrange dictionary and preprocessing passes. The recipient needs only the complete ciphertext and the matching key. Keep the key file private and backed up. The current plaintext limit is 8 MiB, with additional Core work limits for expensive configurations.
 
-The [integrated Core audit](research/conformance-33b98c0/README.md), [candidate configuration](research/conformance-33b98c0/candidate.json) and [test plan and logs](research/conformance-33b98c0/plan.md) cover desktop revision `33b98c0`. The [scope clarification and sequence checks](research/sequence-scope/README.md) update the requirements following that audit. Baseline approval is pending.
+**[Runes Experimental Baseline 1](research/baseline-1/README.md)** freezes the integrated cipher at [`b40974f`](https://github.com/ddonche/runes/tree/runes-experimental-baseline-1). The record includes the exact settings, verification logs and outstanding security evaluation. The designation identifies the implementation under review and makes no security claim.
+
+The earlier [integrated Core audit](research/conformance-33b98c0/README.md), [candidate configuration](research/conformance-33b98c0/candidate.json) and [test plan and logs](research/conformance-33b98c0/plan.md) cover desktop revision `33b98c0`. The [scope clarification and sequence checks](research/sequence-scope/README.md) update the requirements following that audit.
 
 **Named sequences** are available in Advanced settings → Grids & movement. Define a list or generator once, then select it for any combination of fields. Each field has its own interpretation and timing. See [how named sequences work](specifications/named-sequences.md). Messages using this option require an updated reader. The default settings are unchanged.
 

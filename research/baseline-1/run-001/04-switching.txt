@@ -1,0 +1,11 @@
+
+running 1 test
+test switching_integrity ... english input_sha256=1a434cda817e8d0a69335e8f5ac785afac416cda928adf210ea56df40f6991b2 exact=true reject_wrong_key=true reject_changed=true reject_short=true reject_extra=true
+multilingual input_sha256=08b649b3aab3f2ba1ab16287977402a5dec4a6d84bcee6cb42a244abf5ec92b3 exact=true reject_wrong_key=true reject_changed=true reject_short=true reject_extra=true
+repetitive input_sha256=1e061a1ba4edc86f0f4249d5c4b88603e87e618f6f685d028c99a6811383d45d exact=true reject_wrong_key=true reject_changed=true reject_short=true reject_extra=true
+random_bytes input_sha256=3e0dce370f13178215e1a4c7889ec7d13267488259f1ae99c5d01b8274b3e98c exact=true reject_wrong_key=true reject_changed=true reject_short=true reject_extra=true
+zero_filled input_sha256=5341e6b2646979a70e57653007a1f310169421ec9bdd9f1a5648f75ade005af1 exact=true reject_wrong_key=true reject_changed=true reject_short=true reject_extra=true
+binary_pgm input_sha256=1a18c66c5cc77079200dbe37b7ec61934cbb11392ee9b15875021c06438b8b40 exact=true reject_wrong_key=true reject_changed=true reject_short=true reject_extra=true
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.01s
