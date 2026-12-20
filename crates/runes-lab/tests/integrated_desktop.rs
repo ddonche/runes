@@ -16,6 +16,7 @@ fn fixture_key() -> [u8; 32] {
 fn revision_three_desktop_defaults_are_pinned() {
     // Assert each field independently of the implementation's Default.
     let expected = Configuration {
+        sources: vec![],
         layout: Layout {
             width: 9,
             height: 9,
@@ -82,6 +83,7 @@ fn published_messages_open_with_only_the_fixture_key() {
 
 fn composite() -> Configuration {
     Configuration {
+        sources: vec![],
         layout: Layout {
             width: 7,
             height: 11,

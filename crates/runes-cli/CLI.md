@@ -68,7 +68,20 @@ To switch grids on individual hops, use `--switch`. This example has four grids 
 
 Each setting supports a fixed value (`3`), an inclusive generated range (`1..8`), a repeating list (`7,3,4,1,2`) or a list shuffled once per message and then repeated (`shuffle:7,3,4,1,2`). Starting grid and hop count advance once per spatial symbol. Other lists advance once per hop across symbol boundaries. Each list cycles independently.
 
-Quote comma-separated lists in PowerShell. Use `--config` or `-c` with a UTF-8 JSON object using the flag names without dashes. Values are strings except for `regions` (integer) and `passes` (array of strings). Omitted fields use Core defaults. Command-line values override the file. Run `.\runes.exe encrypt --help` for a summary.
+Quote comma-separated lists in PowerShell. Use `--config` or `-c` with a UTF-8 JSON object using the flag names without dashes. Values are strings except for `regions` (integer), `passes` and `sources` (arrays of strings). Omitted fields use Core defaults. Command-line values override the file. Run `.\runes.exe encrypt --help` for a summary.
+
+## Named sequences
+
+Declare a reusable sequence with `--source NAME=SEQ`. Select it on any combination of `--start`, `--switch`, `--hops`, `--directions` and `--distances`. Each reference requires a rule. Quote references in PowerShell.
+
+```powershell
+.\runes.exe encrypt -k shared.key --source 'steps=1..8' --hops '@steps:literal' --distances '@steps:literal' -t 'GOBLIN' -o shared.runes
+.\runes.exe decrypt -k shared.key -i shared.runes
+```
+
+Use `@name:literal` for unchanged values or `@name:input=output,input=output` for explicit, simultaneous replacements. Unlisted inputs stay literal. For example, `--source 'path=2,4,6' --directions '@path:2=5' --distances '@path:literal'` gives directions 5,4,6 and distances 2,4,6. Invalid results are rejected. A shared range or shuffled list replays the same raw order for all its users. Start and hops advance per spatial symbol, other fields per hop.
+
+Use `digits:8675309` for seven separate digits. Without `digits:`, a single decimal number is one value. Lists like `17,500,2,9000,43,1` preserve multi-digit values. Also available are `shuffle:1,2,3` and inclusive ranges like `1..8`. Repeat `--source` for additional names. In CLI JSON use `"sources": ["steps=1..8", "path=2,4,6"]`. Command-line declarations replace the entire file list. Only builds supporting named sources can open messages using this extension. No source file is needed for decryption.
 
 ## Dictionaries and ordered passes
 

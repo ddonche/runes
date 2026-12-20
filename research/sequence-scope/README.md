@@ -1,5 +1,7 @@
 # Runes requirements after the integrated v3 review
 
+**Follow-up.** The proposed zero and nine conversions below were withdrawn. No such defaults were adopted. See the [implemented named sequence rules](../../specifications/named-sequences.md). This document preserves the original candidate findings.
+
 This addendum updates the decisions in the [original audit](../conformance-33b98c0/README.md). The [candidate](../conformance-33b98c0/candidate.json) remains `33b98c0ab0b318b70f5037be064fc4ac46a4c783`. The released defaults, message format, software and earlier results are unchanged. The main remaining functional gap is assigning one reusable source to multiple parameters with different valid values.
 
 ## Revised scope

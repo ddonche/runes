@@ -1,7 +1,9 @@
 use crate::read_file;
 use anyhow::{bail, ensure, Context, Result};
 use clap::Args;
-use runes_core::runes::{Configuration, Dictionary, Movement, Pass, Sequence, Tokenization};
+use runes_core::runes::{
+    Configuration, Dictionary, Interpretation, Movement, NamedSource, Pass, Sequence, Tokenization,
+};
 use serde::Deserialize;
 use std::path::Path;
 
@@ -11,6 +13,9 @@ const MAX_SETTINGS: u64 = 8 << 20;
 #[serde(default, deny_unknown_fields)]
 #[command(next_help_heading = "Encryption settings")]
 pub(crate) struct Settings {
+    /// Reusable NAME=SEQ, e.g. steps=1,2,5 or rolls=1..8. Bind with @NAME:literal or @NAME:INPUT=OUTPUT,...
+    #[arg(long = "source", value_name = "NAME=SEQ")]
+    sources: Vec<String>,
     /// Cells per grid, e.g. 9x9.
     #[arg(long, value_name = "WIDTHxHEIGHT")]
     grid: Option<String>,
@@ -52,6 +57,24 @@ fn dimensions(value: &str) -> Result<(usize, usize)> {
 }
 
 fn sequence(value: &str, field: &str, min: u32, max: u32) -> Result<Sequence> {
+    if let Some(binding) = value.strip_prefix('@') {
+        ensure!(
+            field != "source",
+            "A source cannot reference another source"
+        );
+        let (name, rule) = binding
+            .split_once(':')
+            .context("Specify @name:literal or @name:input=output,...")?;
+        let rule = if rule == "literal" {
+            Interpretation::Literal
+        } else {
+            Interpretation::Replace(runes_cli::parse_replacements(rule)?)
+        };
+        return Ok(Sequence::Named {
+            name: name.to_owned(),
+            rule,
+        });
+    }
     let number = |s: &str| -> Result<u32> {
         let s = s.trim();
         let compass = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
@@ -160,6 +183,30 @@ impl Settings {
             Self::default()
         };
         let mut config = Configuration::default();
+        let sources = if self.sources.is_empty() {
+            saved.sources
+        } else {
+            self.sources
+        };
+        for declaration in sources {
+            let (name, spec) = declaration
+                .split_once('=')
+                .context("Expected --source NAME=SEQ")?;
+            ensure!(!name.contains(':'), "Source name cannot contain a colon");
+            let values = if let Some(digits) = spec.strip_prefix("digits:") {
+                ensure!(
+                    !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()),
+                    "Expected decimal digits"
+                );
+                Sequence::Repeat(digits.bytes().map(|b| u32::from(b - b'0')).collect())
+            } else {
+                sequence(spec, "source", 0, u32::MAX)?
+            };
+            config.sources.push(NamedSource {
+                name: name.to_owned(),
+                values,
+            });
+        }
         let layout = &mut config.layout;
         if let Some(grid) = self.grid.or(saved.grid) {
             (layout.width, layout.height) = dimensions(&grid).context("invalid grid")?;
@@ -216,6 +263,7 @@ impl Settings {
                 })
                 .collect::<Result<_>>()?;
         }
+        config.validate_sequences().map_err(anyhow::Error::msg)?;
         Ok(config)
     }
 }

@@ -1,0 +1,18 @@
+{
+  "grid_base": 1,
+  "configuration": {
+    "layout": { "width": 9, "height": 9, "columns": 3, "rows": 3, "regions": 1 },
+    "movement": "Continuous",
+    "start": "ShuffledGrids",
+    "hops": { "Named": { "name": "steps", "rule": "Literal" } },
+    "directions": { "Range": [1, 8] },
+    "distances": { "Named": { "name": "steps", "rule": "Literal" } },
+    "passes": [
+      { "Substitute": { "dictionary": "EnglishV1", "selection": "Variable" } },
+      { "Representations": 4 }
+    ],
+    "sources": [
+      { "name": "steps", "values": { "Repeat": [7, 3, 4, 1, 2] } }
+    ]
+  }
+}

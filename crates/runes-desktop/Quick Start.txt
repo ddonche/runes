@@ -76,6 +76,28 @@ Grids & movement
   Each walk produces the symbol it lands on. Runes includes the ending
   grid in the encrypted instructions so the walk can be reversed.
 
+Named sequences
+  Try the included Shared steps.json via Load preset, then Apply settings.
+  Hop count and Distance share the repeating list 7,3,4,1,2. Select Restore
+  defaults and Apply settings to return to the standard configuration.
+
+  In Grids & movement, expand Named sequences and click Add sequence.
+  Give the source a name. Choose Repeating list, Shuffled list, Fixed
+  or Random range. A list such as 17,500,2,9000,43,1 has six values.
+  To read 8675309 as seven values, click Split digits or use commas.
+
+  Choose Named sequence on each field that should use the source.
+  Select the name and a rule for that field. Literal uses each number
+  unchanged. Replace accepts comma-separated input=output pairs. Only
+  listed inputs change. Each field needs valid results for every possible
+  source value. There is no automatic rule for zero or nine.
+
+  For a simple example, add a Random range named steps from 1 to 8.
+  Select steps with Literal for both Hop count and Distance. Both read
+  the same numbers, each at its own pace. Other fields work as before.
+  Apply settings or save a preset. Recipients need a build with named
+  sequences to read these messages. They never need the preset.
+
 Preprocessing
   Add, remove and reorder passes with the arrow buttons. You can use
   variable or longest-match substitution, multiple representations,

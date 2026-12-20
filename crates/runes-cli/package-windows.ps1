@@ -48,7 +48,8 @@ try {
         $archive = Join-Path $metadata.target_directory 'Runes-Desktop-windows-x86_64.zip'
         $exe = Join-Path $staging 'Runes.exe'
         Copy-Item -LiteralPath (Join-Path $metadata.target_directory "$target/release/runes-desktop.exe") -Destination $exe
-        $files = @($exe, (Join-Path $PSScriptRoot '../runes-desktop/Quick Start.txt'), $notices)
+        $files = @($exe, (Join-Path $PSScriptRoot '../runes-desktop/Quick Start.txt'),
+            (Join-Path $PSScriptRoot '../runes-desktop/Shared steps.json'), $notices)
     } else {
         $archive = Join-Path $metadata.target_directory 'runes-windows-x86_64.zip'
         $files = @(

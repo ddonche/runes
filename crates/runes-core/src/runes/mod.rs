@@ -9,6 +9,7 @@
 //! # Ok::<(), runes_core::Error>(())
 //! ```
 mod message;
+mod named;
 mod spatial;
 mod symbolic;
 #[cfg(test)]
@@ -20,6 +21,7 @@ use serde::{Deserialize, Serialize};
 use sha2::Sha256;
 use zeroize::Zeroizing;
 
+pub use named::{Interpretation, NamedSource};
 pub use spatial::{Layout, Movement, Sequence};
 pub use symbolic::{Dictionary, Pass, Tokenization};
 
@@ -38,6 +40,9 @@ pub struct Configuration {
     pub directions: Sequence,
     pub distances: Sequence,
     pub passes: Vec<Pass>,
+    /// Original, unmodified sources shared by named sequence bindings.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sources: Vec<NamedSource>,
 }
 
 impl Default for Configuration {
@@ -74,6 +79,7 @@ impl Configuration {
     // Record [1, 0] always expands to this preset, even if future defaults change.
     fn revision_one() -> Self {
         Self {
+            sources: vec![],
             layout: Layout {
                 width: 9,
                 height: 9,

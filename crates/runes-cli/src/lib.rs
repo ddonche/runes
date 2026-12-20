@@ -13,6 +13,22 @@ pub const MAX_PLAINTEXT: u64 = 8 << 20;
 // Core accepts up to 2^26 glyphs, each one or two UTF-8 bytes.
 pub const MAX_CIPHERTEXT: u64 = 128 << 20;
 
+/// Shared by the desktop editor and CLI. Core checks duplicate inputs
+/// and validates the resulting values against the bound parameter.
+pub fn parse_replacements(text: &str) -> Result<Vec<(u32, u32)>> {
+    text.split(',')
+        .map(|entry| {
+            let (from, to) = entry
+                .split_once('=')
+                .context("Use input=output pairs separated by commas")?;
+            Ok((
+                from.trim().parse().context("invalid replacement input")?,
+                to.trim().parse().context("invalid replacement output")?,
+            ))
+        })
+        .collect()
+}
+
 /// With exactly nine grids the nine-digit shorthand is unambiguous.
 pub fn compact_grid_list(value: &str, grids: u32) -> Option<Vec<u32>> {
     let value = value.trim();

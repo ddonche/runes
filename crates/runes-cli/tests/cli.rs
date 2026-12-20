@@ -37,6 +37,62 @@ fn rejected(dir: &Path, args: &[&str], input: &[u8]) {
 }
 
 #[test]
+fn reusable_sources_across_independent_processes() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    success(dir, &["keygen", "-o", "shared.key"], &[]);
+    let input = b"string\r\n\0\xff";
+    let message = success(
+        dir,
+        &[
+            "encrypt",
+            "-k",
+            "shared.key",
+            "--source",
+            "phone=digits:8675309",
+            "--source",
+            "roll=1..4",
+            "--start",
+            "@roll:literal",
+            "--hops",
+            "@roll:literal",
+            "--switch",
+            "@phone:0=5",
+            "--directions",
+            "@phone:0=3,9=2",
+            "--distances",
+            "@phone:literal",
+        ],
+        input,
+    );
+    assert_eq!(
+        success(dir, &["decrypt", "-k", "shared.key"], &message),
+        input
+    );
+    for rule in [
+        "@phone",
+        "@phone:literal",
+        "@phone:9=2",
+        "@phone:0=2,0=4,9=1",
+        "@absent:literal",
+    ] {
+        rejected(
+            dir,
+            &[
+                "encrypt",
+                "-k",
+                "shared.key",
+                "--source",
+                "phone=digits:8675309",
+                "--directions",
+                rule,
+            ],
+            &[],
+        );
+    }
+}
+
+#[test]
 fn grid_cycles_and_shuffles_work_in_separate_processes() {
     let tmp = tempfile::tempdir().unwrap();
     let dir = tmp.path();

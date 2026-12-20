@@ -3,7 +3,9 @@ use anyhow::{ensure, Context, Result};
 use eframe::egui::{self, *};
 use rfd::FileDialog;
 use runes_cli::{read_file, save};
-use runes_core::runes::{Configuration, Dictionary, Movement, Pass, Sequence, Tokenization};
+use runes_core::runes::{
+    Configuration, Dictionary, Interpretation, Movement, NamedSource, Pass, Sequence, Tokenization,
+};
 
 #[derive(serde::Serialize, serde::Deserialize)]
 struct Preset<T> {
@@ -30,6 +32,7 @@ pub(super) fn decode_preset(bytes: &[u8]) -> Result<Configuration> {
             serde_json::from_slice(bytes).context("Choose a Runes desktop preset")?;
         old.from_zero_based_grids()?
     };
+    config.validate_sequences().map_err(anyhow::Error::msg)?;
     config.validate()?;
     Ok(config)
 }
@@ -52,7 +55,7 @@ fn integer(ui: &mut Ui, value: &mut usize) {
     ui.add(DragValue::new(value).range(1..=1 << 23).speed(0.2));
 }
 
-type ListEdits = std::collections::HashMap<&'static str, String>;
+type ListEdits = std::collections::HashMap<String, String>;
 
 #[test]
 fn pasted_cycles_retain_order_and_bounds() {
@@ -88,10 +91,11 @@ fn parse_list(text: &str, grid: bool, min: u32, max: u32) -> Option<Vec<u32>> {
 fn sequence(
     ui: &mut Ui,
     lists: &mut ListEdits,
-    name: &'static str,
+    name: &str,
     source: &mut Sequence,
     min: u32,
     max: u32,
+    sources: &[NamedSource],
 ) {
     ui.push_id(name, |ui| {
         ui.horizontal(|ui| {
@@ -103,6 +107,7 @@ fn sequence(
                 Sequence::Repeat(_) => "Repeating list",
                 Sequence::Shuffle(_) => "Shuffled list",
                 Sequence::ShuffledGrids => "Shuffle all grids",
+                Sequence::Named { .. } => "Named sequence",
             };
             ComboBox::from_id_salt("type")
                 .selected_text(selected)
@@ -115,13 +120,18 @@ fn sequence(
                         "Repeating list",
                         "Shuffled list",
                         "Shuffle all grids",
+                        "Named sequence",
                     ] {
+                        if label == "Named sequence" && sources.is_empty() {
+                            continue;
+                        }
                         if label == "Shuffle all grids" && !grid_selector {
                             continue;
                         }
                         if ui.selectable_label(selected == label, label).clicked()
                             && selected != label
                         {
+                            lists.remove(&format!("rules/{name}"));
                             if !matches!(source, Sequence::Repeat(_) | Sequence::Shuffle(_)) {
                                 lists.remove(name);
                             }
@@ -129,6 +139,10 @@ fn sequence(
                                 "Fixed" => Sequence::Fixed(min),
                                 "Random range" => Sequence::Range(min, initial),
                                 "Shuffle all grids" => Sequence::ShuffledGrids,
+                                "Named sequence" => Sequence::Named {
+                                    name: sources[0].name.clone(),
+                                    rule: Interpretation::Literal,
+                                },
                                 _ => {
                                     let list = match source {
                                         Sequence::Shuffle(list) | Sequence::Repeat(list) => {
@@ -151,6 +165,30 @@ fn sequence(
                 ui.add(DragValue::new(v).range(min..=max).speed(0.25));
             };
             match source {
+                Sequence::Named {
+                    name: selected,
+                    rule,
+                } => {
+                    ComboBox::from_id_salt("binding")
+                        .selected_text(selected.as_str())
+                        .width(135.)
+                        .show_ui(ui, |ui| {
+                            for entry in sources {
+                                ui.selectable_value(selected, entry.name.clone(), &entry.name);
+                            }
+                        });
+                    if !sources.iter().any(|s| s.name == *selected) {
+                        ui.colored_label(RED, "Missing source");
+                    }
+                    let literal = *rule == Interpretation::Literal;
+                    if ui.selectable_label(literal, "Literal").clicked() {
+                        *rule = Interpretation::Literal;
+                        lists.remove(&format!("rules/{name}"));
+                    }
+                    if ui.selectable_label(!literal, "Replace").clicked() && literal {
+                        *rule = Interpretation::Replace(vec![]);
+                    }
+                }
                 Sequence::ShuffledGrids => {
                     ui.label(format!("1–{max}  ·  shuffle once, then repeat"));
                 }
@@ -161,7 +199,7 @@ fn sequence(
                     number(ui, hi);
                 }
                 Sequence::Repeat(list) | Sequence::Shuffle(list) => {
-                    let text = lists.entry(name).or_insert_with(|| {
+                    let text = lists.entry(name.to_owned()).or_insert_with(|| {
                         list.iter()
                             .map(u32::to_string)
                             .collect::<Vec<_>>()
@@ -175,6 +213,20 @@ fn sequence(
                         // Invalid drafts must fail validation instead of applying stale values.
                         *list = parse_list(text, grid_selector, min, max).unwrap_or_default();
                     }
+                    if name.starts_with("Source ")
+                        && text.len() > 1
+                        && text.bytes().all(|b| b.is_ascii_digit())
+                    {
+                        if ui.button("Split digits").clicked() {
+                            *list = text.bytes().map(|b| u32::from(b - b'0')).collect();
+                            *text = list
+                                .iter()
+                                .map(u32::to_string)
+                                .collect::<Vec<_>>()
+                                .join(",");
+                        }
+                        return;
+                    }
                     if list.is_empty() || list.iter().any(|v| !(min..=max).contains(v)) {
                         ui.colored_label(RED, "Invalid list").on_hover_text(format!(
                             "Use comma-separated numbers from {min} to {max}."
@@ -185,7 +237,119 @@ fn sequence(
                 }
             }
         });
+        if let Sequence::Named {
+            rule: Interpretation::Replace(pairs),
+            ..
+        } = source
+        {
+            ui.horizontal(|ui| {
+                ui.label("Replace values");
+                let text = lists.entry(format!("rules/{name}")).or_insert_with(|| {
+                    pairs
+                        .iter()
+                        .map(|(x, y)| format!("{x}={y}"))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                });
+                if ui
+                    .add_sized(
+                        [235., 28.],
+                        TextEdit::singleline(text).hint_text("input=output, …"),
+                    )
+                    .changed()
+                {
+                    *pairs = runes_cli::parse_replacements(text).unwrap_or_default();
+                }
+                if pairs.is_empty() {
+                    ui.colored_label(RED, "Enter input=output pairs");
+                } else {
+                    ui.label("Other values stay literal.");
+                }
+            });
+        }
     });
+}
+
+fn source_panel(ui: &mut Ui, config: &mut Configuration, lists: &mut ListEdits) {
+    let mut remove = None;
+    let mut rename = None;
+    ui.label(
+        "Define a sequence once, then choose Named sequence below. Use commas between values.",
+    );
+    for (i, source) in config.sources.iter_mut().enumerate() {
+        ui.push_id(i, |ui| {
+            ui.horizontal(|ui| {
+                ui.label("Name");
+                let old = source.name.clone();
+                if ui
+                    .add_sized([190., 28.], TextEdit::singleline(&mut source.name))
+                    .changed()
+                {
+                    rename = Some((i, old, source.name.clone()));
+                }
+                if ui.button("Remove").clicked() {
+                    remove = Some(i);
+                }
+            });
+            sequence(
+                ui,
+                lists,
+                &format!("Source {}", i + 1),
+                &mut source.values,
+                0,
+                u32::MAX,
+                &[],
+            );
+        });
+    }
+    if let Some((index, old, new)) = rename {
+        if config
+            .sources
+            .iter()
+            .enumerate()
+            .any(|(i, s)| i != index && s.name == new)
+        {
+            config.sources[index].name = old;
+            ui.colored_label(RED, "That name is already in use.");
+            return;
+        }
+        let update = |s: &mut Sequence| {
+            if let Sequence::Named { name, .. } = s {
+                if *name == old {
+                    name.clone_from(&new);
+                }
+            }
+        };
+        for seq in [
+            &mut config.start,
+            &mut config.hops,
+            &mut config.directions,
+            &mut config.distances,
+        ] {
+            update(seq);
+        }
+        if let Movement::Switch(seq) = &mut config.movement {
+            update(seq);
+        }
+    }
+    if let Some(i) = remove {
+        config.sources.remove(i);
+        lists.retain(|key, _| !key.starts_with("Source "));
+    }
+    if ui.button("+ Add sequence").clicked() {
+        let mut n = config.sources.len() + 1;
+        while config
+            .sources
+            .iter()
+            .any(|s| s.name == format!("source{n}"))
+        {
+            n += 1;
+        }
+        config.sources.push(NamedSource {
+            name: format!("source{n}"),
+            values: Sequence::Repeat(vec![]),
+        });
+    }
 }
 
 fn layout_panel(ui: &mut Ui, config: &mut Configuration, lists: &mut ListEdits) {
@@ -244,13 +408,48 @@ fn layout_panel(ui: &mut Ui, config: &mut Configuration, lists: &mut ListEdits) 
         }
     });
     ui.separator();
-    sequence(ui, lists, "Starting grid", &mut config.start, 1, max);
+    CollapsingHeader::new(format!("Named sequences ({})", config.sources.len()))
+        .id_salt("source-editor")
+        .show(ui, |ui| source_panel(ui, config, lists));
+    sequence(
+        ui,
+        lists,
+        "Starting grid",
+        &mut config.start,
+        1,
+        max,
+        &config.sources,
+    );
     if let Movement::Switch(s) = &mut config.movement {
-        sequence(ui, lists, "Grid per hop", s, 1, max);
+        sequence(ui, lists, "Grid per hop", s, 1, max, &config.sources);
     }
-    sequence(ui, lists, "Hop count", &mut config.hops, 1, 1 << 26);
-    sequence(ui, lists, "Direction", &mut config.directions, 1, 8);
-    sequence(ui, lists, "Distance", &mut config.distances, 0, u32::MAX);
+    sequence(
+        ui,
+        lists,
+        "Hop count",
+        &mut config.hops,
+        1,
+        1 << 26,
+        &config.sources,
+    );
+    sequence(
+        ui,
+        lists,
+        "Direction",
+        &mut config.directions,
+        1,
+        8,
+        &config.sources,
+    );
+    sequence(
+        ui,
+        lists,
+        "Distance",
+        &mut config.distances,
+        0,
+        u32::MAX,
+        &config.sources,
+    );
     ui.label(
         RichText::new(format!(
             "Grids 1–{max}. Starting grid and hop count advance per symbol. Direction and distance advance per hop."
@@ -443,6 +642,9 @@ impl Editor {
                 self.status = "Preset loaded. Click Apply to use it.".into();
             }
         } else {
+            self.draft
+                .validate_sequences()
+                .map_err(anyhow::Error::msg)?;
             self.draft.validate()?;
             if let Some(path) = dialog
                 .set_title("Save settings as a preset")
@@ -508,6 +710,11 @@ impl Editor {
 
     fn apply(&mut self) -> Action {
         use runes_core::Error;
+        if let Err(message) = self.draft.validate_sequences() {
+            self.status = message;
+            self.error = true;
+            return Action::Editing;
+        }
         let message = match self.draft.validate() {
             Ok(()) => return Action::Apply(Box::new(self.draft.clone())),
             Err(Error::InvalidGrid) => "Each grid must contain at least two cells.",

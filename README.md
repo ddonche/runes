@@ -12,6 +12,8 @@ The default settings are ready to use. **Advanced settings** lets you save and l
 
 The [integrated Core audit](research/conformance-33b98c0/README.md), [candidate configuration](research/conformance-33b98c0/candidate.json) and [test plan and logs](research/conformance-33b98c0/plan.md) cover desktop revision `33b98c0`. The [scope clarification and sequence checks](research/sequence-scope/README.md) update the requirements following that audit. Baseline approval is pending.
 
+**Named sequences** are available in Advanced settings → Grids & movement. Define a list or generator once, then select it for any combination of fields. Each field has its own interpretation and timing. See [how named sequences work](specifications/named-sequences.md). Messages using this option require an updated reader. The default settings are unchanged.
+
 **Upgrading** — Keep your keys. The desktop and CLI open both earlier integrated message formats. Use the update on both computers for new messages. Desktop presets convert their grid numbering automatically. For older CLI configurations and Rust code, add one to each explicit starting or switching grid number. Lists now repeat in order.
 
 Runes is an experimental spatial cipher. Its confidentiality remains an open research question. The desktop and command-line programs both call the [integrated Rust Core](crates/runes-core/src/runes/mod.rs) directly and share the same 32-byte key files and authenticated message format.

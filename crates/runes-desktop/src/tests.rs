@@ -3,6 +3,40 @@ use runes_core::runes::{Dictionary, Layout, Movement, Pass, Sequence, Tokenizati
 use std::fs;
 
 #[test]
+fn named_preset_retains_original_values_and_decrypts_with_defaults() -> Result<()> {
+    use runes_core::runes::{Interpretation, NamedSource};
+    let config = Configuration {
+        sources: vec![NamedSource {
+            name: "shared".into(),
+            values: Sequence::Repeat(vec![17, 500, 2, 9000, 43, 1]),
+        }],
+        directions: Sequence::Named {
+            name: "shared".into(),
+            rule: Interpretation::Replace(vec![(17, 3), (500, 4), (9000, 5), (43, 6)]),
+        },
+        distances: Sequence::Named {
+            name: "shared".into(),
+            rule: Interpretation::Literal,
+        },
+        ..Configuration::default()
+    };
+    let preset = settings::decode_preset(&settings::encode_preset(&config)?)?;
+    assert_eq!(preset, config);
+    let text = "GOBLIN SAY HELLO\r\n";
+    let key = [17; 32];
+    let Output::Text(message) = transform(Input::Text(text.into()), &key, true, &preset)? else {
+        panic!()
+    };
+    let Output::Text(plain) =
+        transform(Input::Text(message), &key, false, &Configuration::default())?
+    else {
+        panic!()
+    };
+    assert_eq!(plain, text);
+    Ok(())
+}
+
+#[test]
 fn desktop_presets_preserve_one_based_lists_and_upgrade_legacy_indices() -> Result<()> {
     let mut config = custom();
     config.start = Sequence::Repeat(vec![4, 1, 2]);
@@ -22,6 +56,35 @@ fn desktop_presets_preserve_one_based_lists_and_upgrade_legacy_indices() -> Resu
         settings::decode_preset(&settings::encode_preset(&standard)?)?,
         standard
     );
+    Ok(())
+}
+
+#[test]
+fn bundled_preset_and_named_cli_message_work_in_desktop() -> Result<()> {
+    let config = settings::decode_preset(include_bytes!("../Shared steps.json"))?;
+    assert_eq!(config.sources.len(), 1);
+    assert_eq!(
+        config.sources[0].values,
+        Sequence::Repeat(vec![7, 3, 4, 1, 2])
+    );
+    assert_eq!(config.hops, config.distances);
+    assert!(matches!(&config.hops, Sequence::Named { name, .. } if name == "steps"));
+    let key = std::array::from_fn(|i| i as u8);
+    let message = include_str!("../../runes-core/tests/integrated-v3-named.txt").trim_end();
+    let Output::Text(text) = transform(
+        Input::Text(message.into()),
+        &key,
+        false,
+        &Configuration::default(),
+    )?
+    else {
+        panic!()
+    };
+    assert_eq!(text, "GOBLIN SAY HELLO");
+    let Output::Text(encoded) = transform(Input::Text(text.clone()), &key, true, &config)? else {
+        panic!()
+    };
+    assert_eq!(runes::decrypt(&encoded, &key)?, text.as_bytes());
     Ok(())
 }
 
@@ -72,6 +135,7 @@ fn opening_a_dropped_message_preserves_the_text_workspace() -> Result<()> {
 
 fn custom() -> Configuration {
     Configuration {
+        sources: vec![],
         layout: Layout {
             width: 7,
             height: 11,

@@ -24,10 +24,26 @@ pub(super) fn serialize(config: &Configuration) -> Result<Vec<u8>, Error> {
     if *config == Configuration::revision_three() {
         return Ok(vec![3, 0]);
     }
-    let mut bytes = vec![3, 1, 0, 0, 0];
-    codec()
-        .serialize_into(&mut bytes, config)
-        .map_err(|_| Error::ResourceLimit)?;
+    // Preserve the exact seven-field layout for all existing presets.
+    let legacy = config.sources.is_empty();
+    let mut bytes = vec![3, if legacy { 1 } else { 2 }, 0, 0, 0];
+    if legacy {
+        codec().serialize_into(
+            &mut bytes,
+            &(
+                &config.layout,
+                &config.movement,
+                &config.start,
+                &config.hops,
+                &config.directions,
+                &config.distances,
+                &config.passes,
+            ),
+        )
+    } else {
+        codec().serialize_into(&mut bytes, config)
+    }
+    .map_err(|_| Error::ResourceLimit)?;
     let len = bytes.len() - 5;
     if len > MAX_CONFIG {
         return Err(Error::ResourceLimit);
@@ -41,9 +57,19 @@ pub(super) fn parse(record: &[u8]) -> Result<(Configuration, Option<&[u8]>), Err
         if data.len() > MAX_CONFIG {
             return Err(Error::InvalidCiphertext);
         }
-        codec()
+        let (layout, movement, start, hops, directions, distances, passes) = codec()
             .deserialize(data)
-            .map_err(|_| Error::InvalidCiphertext)
+            .map_err(|_| Error::InvalidCiphertext)?;
+        Ok(Configuration {
+            layout,
+            movement,
+            start,
+            hops,
+            directions,
+            distances,
+            passes,
+            sources: vec![],
+        })
     };
     match record {
         [1, 0] => Ok((Configuration::revision_one(), None)),
@@ -54,12 +80,25 @@ pub(super) fn parse(record: &[u8]) -> Result<(Configuration, Option<&[u8]>), Err
             Ok((config, Some(ends)))
         }
         [3, 0, ends @ ..] => Ok((Configuration::revision_three(), Some(ends))),
-        [version @ (2 | 3), 1, a, b, c, data @ ..] => {
+        [version @ (2 | 3), kind @ (1 | 2), a, b, c, data @ ..] => {
             let size = u32::from_le_bytes([*a, *b, *c, 0]) as usize;
             let (encoded, ends) = data
                 .split_at_checked(size)
                 .ok_or(Error::InvalidCiphertext)?;
-            let mut config = custom(encoded)?;
+            let mut config = if *kind == 2 {
+                if *version != 3 || encoded.len() > MAX_CONFIG {
+                    return Err(Error::InvalidCiphertext);
+                }
+                let extended: Configuration = codec()
+                    .deserialize(encoded)
+                    .map_err(|_| Error::InvalidCiphertext)?;
+                if extended.sources.is_empty() {
+                    return Err(Error::InvalidCiphertext);
+                }
+                extended
+            } else {
+                custom(encoded)?
+            };
             if *version == 2 {
                 if !matches!(config.start, Sequence::Fixed(_)) {
                     return Err(Error::InvalidCiphertext);

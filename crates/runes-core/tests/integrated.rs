@@ -89,6 +89,7 @@ fn rectangular_regions_and_switching_use_configurable_sources() {
                 directions: Sequence::Repeat(vec![1, 2, 5, 4, 6, 3, 7, 8]),
                 distances: Sequence::Repeat(vec![1, 17, 2, 5, 500, 0, u32::MAX]),
                 movement,
+                sources: vec![],
                 passes: vec![],
             };
             round_trip(&input, &config);

@@ -2,6 +2,33 @@ use super::*;
 use crate::{grid::flank, Direction};
 
 #[test]
+fn named_configuration_recovers_the_original_source_and_rules() {
+    let named = |rule| Sequence::Named {
+        name: "route".into(),
+        rule,
+    };
+    let config = Configuration {
+        sources: vec![NamedSource {
+            name: "route".into(),
+            values: Sequence::Repeat(vec![17, 500, 2, 9000, 43, 1]),
+        }],
+        distances: named(Interpretation::Literal),
+        hops: named(Interpretation::Replace(vec![(9000, 3), (500, 5)])),
+        ..Configuration::default()
+    };
+    let input = b"GOBLIN\0\xff";
+    let key = [13; 32];
+    let ciphertext = encrypt(input, &key, &config).unwrap();
+    let opened = message::open(&ciphertext, &key).unwrap();
+    assert_eq!(&opened.record[..2], &[3, 2]);
+    assert_eq!(message::parse(&opened.record).unwrap().0, config);
+    assert_eq!(decrypt(&ciphertext, &key).unwrap(), input);
+    let mut old = opened.record.to_vec();
+    old[0] = 2;
+    assert!(message::parse(&old).is_err());
+}
+
+#[test]
 fn landing_labels_are_the_payload_and_grid_ids_are_protected() {
     // With no preprocessing a byte 17 becomes the two spatial digits A, R.
     // A complete eastward loop must emit AR even on a shuffled grid.
@@ -29,6 +56,7 @@ fn landing_labels_are_the_payload_and_grid_ids_are_protected() {
             .map(|i| message::read_grid(ends.unwrap(), i, 4) + 1)
             .collect();
         match config.start {
+            Sequence::Named { .. } => unreachable!(),
             Sequence::Fixed(_) => assert_eq!(grids, [4; 24]),
             Sequence::Range(..) => assert!(grids.iter().all(|g| (3..=5).contains(g))),
             Sequence::Repeat(_) => assert_eq!(grids, [4, 5, 3].repeat(8)),
