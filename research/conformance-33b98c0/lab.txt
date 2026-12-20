@@ -1,0 +1,8 @@
+
+running 4 tests
+test exact_recovery_and_key_rejection ... ok
+test packaged_cli_and_lab_exchange_complete_messages ... ok
+test published_messages_open_with_only_the_fixture_key ... ok
+test revision_three_desktop_defaults_are_pinned ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s

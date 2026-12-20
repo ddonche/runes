@@ -1,0 +1,45 @@
+{
+  "status": "candidate_pending_scope_review",
+  "audit_date": "2026-12-20",
+  "source_commit": "33b98c0ab0b318b70f5037be064fc4ac46a4c783",
+  "git_objects": {
+    "crates/runes-core": "dde5949f8647581cb1ee2599d634a252bd671b50",
+    "crates/runes-desktop": "73c827ba09f18a7b25b0cdc36e0c275632ec898e",
+    "crates/runes-cli": "71a45a928e69557946237a4b26897cf935b4e5d9",
+    "specifications": "4b4d34e3e950b1d5403f60e48777e21734019133",
+    "Cargo.lock": "47f43dc4de8366ececb55fa0508544c8a33f182c"
+  },
+  "sha256": {
+    "dist/Runes-Desktop-windows-x86_64.zip": "CDC978A0CBF10CE0530B74112BF8CDC51B868A3FC0ADC95C4AC4F508EFF9A4FE",
+    "dist/runes-windows-x86_64.zip": "D4FC166BE88735F1C66463DDB58F8D1CA46A8103E1788369555E57C0B653A174",
+    "desktop_exe": "1998F767AC93B0B2909D0BC452BF35EC9BED55E6080F4AB3A96B1347D879730E",
+    "cli_exe": "B6099A385E059CBE3D7F1EE1DA1BA21DEA651813E496563983A075E06C5EE862",
+    "english-v1.txt_lf": "9BD6CC970B64B3266664024ABC58A37BF798469767B42A9E793DF0EF629BC860"
+  },
+  "entry_points": ["runes_core::runes::encrypt","runes_core::runes::decrypt"],
+  "primary_specification": "specifications/integrated-v3.md",
+  "inherited_encoding": "specifications/integrated-v2.md",
+  "record_prefix_hex_before_protection": "0300",
+  "desktop_preset": {
+    "grid_base": 1,
+    "configuration": {
+      "layout": {"width":9,"height":9,"columns":3,"rows":3,"regions":1},
+      "movement": "Continuous",
+      "start": "ShuffledGrids",
+      "hops": {"Range":[1,4]},
+      "directions": {"Range":[1,8]},
+      "distances": {"Range":[1,4294967295]},
+      "passes": [
+        {"Substitute":{"dictionary":"EnglishV1","selection":"Variable"}},
+        {"Representations":4}
+      ]
+    }
+  },
+  "test_environment": {
+    "target":"x86_64-pc-windows-msvc",
+    "rustc":"1.96.0 (ac68faa20 2026-05-25)",
+    "cargo":"1.96.0 (30a34c682 2026-05-25)",
+    "profile":"release",
+    "test_threads":1
+  }
+}

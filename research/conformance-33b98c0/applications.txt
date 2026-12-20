@@ -1,0 +1,35 @@
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 4 tests
+test another_directory_needs_only_key_and_message ... ok
+test failures_preserve_files_and_emit_no_plaintext ... ok
+test grid_cycles_and_shuffles_work_in_separate_processes ... ok
+test saved_key_reuse_pipes_text_and_direct_core_compatibility ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.48s
+
+
+running 7 tests
+test settings::pasted_cycles_retain_order_and_bounds ... ok
+test tests::binary_file_round_trip_and_failed_decryption_do_not_overwrite_data ... ok
+test tests::desktop_opens_messages_from_all_three_packaged_cli_versions ... ok
+test tests::desktop_presets_preserve_one_based_lists_and_upgrade_legacy_indices ... ok
+test tests::invalid_settings_and_changed_ciphertext_are_rejected ... ok
+test tests::opening_a_dropped_message_preserves_the_text_workspace ... ok
+test tests::preset_and_key_are_reusable_without_the_original_files ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

@@ -1,0 +1,13 @@
+
+running 9 tests
+test authenticate_every_glyph_and_reject_malformed_messages ... ok
+test default_desktop_file_limit_includes_protected_endings ... ok
+test default_string_and_key_preserve_arbitrary_bytes ... ok
+test desktop_revision_one_messages_still_open ... ok
+test invalid_settings_are_rejected_even_on_empty_input ... ok
+test local_dictionary_and_passes_travel_inside_one_message ... ok
+test open_in_fresh_process ... ok
+test rectangular_regions_and_switching_use_configurable_sources ... ok
+test shuffled_instructions_are_self_contained ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 18.42s

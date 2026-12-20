@@ -1,0 +1,14 @@
+
+running 10 tests
+test runes::spatial::tests::auto_cycle_covers_each_grid_once_and_replays_across_regions ... ok
+test runes::spatial::tests::east_from_middle_grid_reads_the_right_grids_label_in_the_same_region ... ok
+test runes::spatial::tests::goblin_say_hello_cycles_starts_and_counts_by_symbol_and_moves_by_hop ... ok
+test runes::tests::authenticated_invalid_endpoints_and_unknown_records_fail_closed ... ok
+test runes::tests::default_record_has_a_cycle_recipe_and_one_private_grid_per_walk ... ok
+test runes::tests::exact_instruction_only_vector_from_node_crypto_and_lab_placement ... ok
+test runes::tests::grid_fields_pack_across_byte_boundaries_and_reject_bad_padding ... ok
+test runes::tests::landing_labels_are_the_payload_and_grid_ids_are_protected ... ok
+test runes::tests::overlapping_entries_and_multi_layer_ids_are_reversible ... ok
+test runes::tests::region_lines_wrap_across_outer_edges_and_cross_internal_seams ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.01s

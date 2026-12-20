@@ -10,6 +10,8 @@ Extract the ZIP and double-click **Runes.exe**. No installer, terminal or develo
 
 The default settings are ready to use. **Advanced settings** lets you save and load presets, change grids and movement, and arrange dictionary and preprocessing passes. The recipient needs only the complete ciphertext and the matching key. Keep the key file private and backed up. The current plaintext limit is 8 MiB, with additional Core work limits for expensive configurations.
 
+The [integrated Core audit](research/conformance-33b98c0/README.md), [candidate configuration](research/conformance-33b98c0/candidate.json) and [test plan and logs](research/conformance-33b98c0/plan.md) cover desktop revision `33b98c0`. Baseline approval is pending.
+
 **Upgrading** — Keep your keys. The desktop and CLI open both earlier integrated message formats. Use the update on both computers for new messages. Desktop presets convert their grid numbering automatically. For older CLI configurations and Rust code, add one to each explicit starting or switching grid number. Lists now repeat in order.
 
 Runes is an experimental spatial cipher. Its confidentiality remains an open research question. The desktop and command-line programs both call the [integrated Rust Core](crates/runes-core/src/runes/mod.rs) directly and share the same 32-byte key files and authenticated message format.
