@@ -2,6 +2,67 @@ use super::*;
 use crate::{grid::flank, Direction};
 
 #[test]
+fn landing_labels_are_the_payload_and_grid_ids_are_protected() {
+    // With no preprocessing a byte 17 becomes the two spatial digits A, R.
+    // A complete eastward loop must emit AR even on a shuffled grid.
+    let key = [42; 32];
+    for start in [
+        Sequence::Fixed(4),
+        Sequence::Range(3, 5),
+        Sequence::Repeat(vec![4, 5, 3]),
+    ] {
+        let config = Configuration {
+            start,
+            hops: Sequence::Fixed(1),
+            directions: Sequence::Fixed(3),
+            distances: Sequence::Fixed(27),
+            passes: vec![],
+            ..Configuration::default()
+        };
+        let text = encrypt(&[17; 12], &key, &config).unwrap();
+        let opened = message::open(&text, &key).unwrap();
+        let (resolved, ends) = message::parse(&opened.record).unwrap();
+        let Sequence::Fixed(grid) = resolved.start else {
+            panic!("expected one fixed start")
+        };
+        assert_eq!(grid, config.start.message_start(&opened.keys).unwrap());
+        assert!((3..=5).contains(&grid));
+        assert_eq!(ends.unwrap(), &[grid as u8 * 0x11; 12]);
+        assert_eq!(opened.payload, [0, 17].repeat(12));
+        assert_eq!(decrypt(&text, &key).unwrap(), [17; 12]);
+    }
+}
+
+#[test]
+fn default_record_has_one_start_and_one_private_grid_per_walk() {
+    let key = [23; 32];
+    let text = encrypt(&[0], &key, &Configuration::default()).unwrap();
+    let opened = message::open(&text, &key).unwrap();
+    assert!(matches!(opened.record.as_slice(), [2, 0, 0..=8, _, 0..=8]));
+    assert_eq!(opened.payload.len(), 3);
+    assert_eq!(decrypt(&text, &key).unwrap(), [0]);
+}
+
+#[test]
+fn grid_fields_pack_across_byte_boundaries_and_reject_bad_padding() {
+    for bits in 0..=22 {
+        let mut record = vec![2, 0, 4];
+        let fields = message::append_grids(&mut record, 37, bits).unwrap();
+        let value = |i: usize| ((i * 0x12345) ^ 0x3fffff) & ((1 << bits) - 1);
+        for i in 0..37 {
+            message::write_grid(fields, i, bits, value(i));
+        }
+        message::validate_grids(fields, 37, bits).unwrap();
+        for i in 0..37 {
+            assert_eq!(message::read_grid(fields, i, bits), value(i));
+        }
+        assert_eq!(&record[..3], &[2, 0, 4]);
+    }
+    assert!(message::validate_grids(&[0xf0], 1, 4).is_err());
+    assert!(message::append_grids(&mut Vec::new(), 1 << 25, 4).is_err());
+}
+
+#[test]
 fn exact_instruction_only_vector_from_node_crypto_and_lab_placement() {
     // Independently sealed [1,0] with the six raw spatial digits in associated data.
     let expected = "h£SæpOÞX5=R%hwhJ-!luSt+£H=rPOIDU$øRMjUgtAÆÞDCT§ANA+MctynG";
@@ -10,13 +71,16 @@ fn exact_instruction_only_vector_from_node_crypto_and_lab_placement() {
     let salt = [0x77; 19];
     let keys = Keys::new(&key, &salt);
     let config = Configuration::default();
-    let record = message::serialize(&config).unwrap();
-    assert_eq!(record, [1, 0]);
+    let record = vec![1, 0];
     assert_eq!(
         message::seal(&keys, &salt, record, &cells).unwrap(),
         expected
     );
-    let (_, recovered, payload) = message::open(expected, &key).unwrap();
+    let message::Opened {
+        record, payload, ..
+    } = message::open(expected, &key).unwrap();
+    let (recovered, ends) = message::parse(&record).unwrap();
+    assert!(ends.is_none());
     assert_eq!(recovered, config);
     assert_eq!(payload, cells);
 }
@@ -85,7 +149,14 @@ fn authenticated_invalid_endpoints_and_unknown_records_fail_closed() {
     for (i, (record, digits)) in [
         (vec![1, 0], vec![9, 0, 0, 0, 0, 0]), // 729 is outside the region
         (vec![1, 0], vec![0, 0]),
-        (vec![2, 0], vec![]),
+        (vec![2, 0], vec![]),                 // missing message start
+        (vec![2, 0, 9], vec![]),              // invalid start
+        (vec![2, 0, 0, 0], vec![0; 3]),       // missing grid
+        (vec![2, 0, 0, 0, 0x10], vec![0; 3]), // nonzero padding
+        (vec![2, 0, 0, 0x0f, 0], vec![0; 3]), // invalid ending grid
+        (vec![2, 0, 0, 0, 0, 0], vec![0; 3]), // surplus grid data
+        (vec![2, 1, 10, 0, 0], vec![]),       // truncated custom config
+        (vec![3, 0], vec![]),
         (vec![1, 1, 0], vec![]),
     ]
     .into_iter()

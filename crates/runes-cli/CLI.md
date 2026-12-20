@@ -37,7 +37,9 @@ Shell redirection opens the destination itself. Use `-o` for the CLI's overwrite
 
 ## Configure encryption
 
-With no settings, Core uses nine shuffled 9×9 grids in a continuous 3×3 arrangement, a generated starting grid and 1–4 hops per spatial digit. It uses all eight directions, generated distances from 1 through 4,294,967,295, variable English substitutions and four representations per token.
+With no settings, Core uses nine shuffled 9×9 grids in a continuous 3×3 arrangement, one starting grid for the whole message and 1–4 hops per spatial digit. It uses all eight directions, generated distances from 1 through 4,294,967,295, variable English substitutions and four representations per token.
+
+Each spatial walk emits its landing symbol. The encrypted instructions contain the starting grid and the ending grids. Both current applications can open messages from the previous release. Use the updated CLI or desktop app to open new messages. Key files are unchanged.
 
 Try the included JSON settings and override the hop count. Decryption uses the same command for every configuration.
 
@@ -58,7 +60,7 @@ To switch grids on individual hops, use `--switch`. This example has four grids 
 | `--grid 9x9` | Width × height in cells per grid |
 | `--region 3x3` | Grid columns × rows in each region |
 | `--regions 2` | Number of regions |
-| `--start auto` | Starting grid per position. Use `auto` or a sequence of zero-based grid numbers across all regions in row-major order |
+| `--start auto` | One starting grid per message. Use `auto`, a zero-based grid number, an inclusive range or a list of choices. A list such as `0,3` chooses once between grid 0 and grid 3 |
 | `--switch auto` | Grid per hop. Use `auto`, a sequence, or `off` for continuous movement with flanking at the outer boundary |
 | `--hops '2..6'` | Positive hop count per position |
 | `--directions 'N,E,S,W'` | Direction per hop. Numbers 1–8 run clockwise from north |

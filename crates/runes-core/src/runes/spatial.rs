@@ -33,6 +33,17 @@ pub enum Sequence {
 }
 
 impl Sequence {
+    // Called once after validating the layout. A saved list supplies choices
+    // for the whole message, independently of the per-walk random streams.
+    pub(super) fn message_start(&self, keys: &Keys) -> Result<u32, Error> {
+        let mut rng = stream(&keys.role(b"start"), 0);
+        if let Self::Repeat(list) = self {
+            let n = u32::try_from(list.len()).map_err(|_| Error::ResourceLimit)?;
+            return Ok(list[draw(n, || Some(rng.next_u32()))? as usize]);
+        }
+        self.value(0, &mut rng)
+    }
+
     fn validate(&self, min: u32, max: u32) -> Result<(), Error> {
         let valid = |v: &u32| (min..=max).contains(v);
         let ok = match self {
@@ -60,7 +71,8 @@ impl Sequence {
 #[derive(Clone, Copy)]
 pub(super) struct Geometry {
     pub cells: u64,
-    pub endpoint_digits: usize,
+    pub legacy_digits: usize,
+    pub ending_bits: usize,
     grids: usize,
     per_region: usize,
     width: usize,
@@ -108,7 +120,13 @@ impl Geometry {
             per_region: columns * rows,
             width: width * columns,
             height: height * rows,
-            endpoint_digits: digits_for(endpoints as u64, 81),
+            legacy_digits: digits_for(endpoints as u64, 81),
+            ending_bits: match config.movement {
+                Movement::Continuous => {
+                    (usize::BITS - (columns * rows - 1).leading_zeros()) as usize
+                }
+                Movement::Switch(_) => (usize::BITS - (grids - 1).leading_zeros()) as usize,
+            },
         })
     }
 }
@@ -131,7 +149,7 @@ impl<'a> Engine<'a> {
         geometry: Geometry,
         count: usize,
     ) -> Result<Self, Error> {
-        if count > WORK_LIMIT / geometry.endpoint_digits {
+        if count > WORK_LIMIT / digits_for(geometry.cells, 81) {
             return Err(Error::ResourceLimit);
         }
         let cells = geometry.cells as usize;
@@ -165,7 +183,11 @@ impl<'a> Engine<'a> {
 
     fn next_path(&mut self) -> Result<usize, Error> {
         let mut rng = stream(&self.schedule, self.position as u64);
-        let start = self.config.start.value(self.position, &mut rng)? as usize;
+        let start = match &self.config.start {
+            Sequence::Fixed(grid) => *grid,
+            // Only legacy messages retain per-position starting sequences.
+            legacy => legacy.value(self.position, &mut rng)?,
+        } as usize;
         let count = self.config.hops.value(self.position, &mut rng)? as usize;
         if count > WORK_LIMIT - self.hop_index || count > WORK_LIMIT / std::mem::size_of::<Hop>() {
             return Err(Error::ResourceLimit);
@@ -234,47 +256,107 @@ impl<'a> Engine<'a> {
         cell
     }
 
-    pub fn encrypt_digit(&mut self, id: u32, output: &mut Vec<u8>) -> Result<(), Error> {
+    fn split_position(&self, position: usize) -> (usize, usize) {
+        let layout = &self.config.layout;
+        let x = position % self.geometry.width;
+        let y = position / self.geometry.width;
+        let tile = y / layout.height * layout.columns + x / layout.width;
+        let local = (y % layout.height) * layout.width + x % layout.width;
+        (tile, local)
+    }
+
+    /// Return the landing symbol and the private grid identifier separately.
+    pub fn encrypt_digit(&mut self, id: u32) -> Result<(u32, usize), Error> {
         let start = self.next_path()?;
         let initial = self.locate(start, id);
         let cell = match self.config.movement {
             Movement::Continuous => self.region_position(start, initial),
             Movement::Switch(_) => self.locate(self.path[0].grid, self.label(start, initial)),
         };
-        let mut end = self.walk(cell, false);
-        let offset = output.len();
-        output.resize(offset + self.geometry.endpoint_digits, 0);
-        for digit in output[offset..].iter_mut().rev() {
-            *digit = (end % 81) as u8;
-            end /= 81;
+        let end = self.walk(cell, false);
+        match self.config.movement {
+            Movement::Continuous => {
+                let (tile, local) = self.split_position(end);
+                let grid = start - start % self.geometry.per_region + tile;
+                Ok((self.label(grid, local), tile))
+            }
+            Movement::Switch(_) => {
+                let grid = self.path.last().ok_or(Error::InvalidConfiguration)?.grid;
+                Ok((self.label(grid, end), grid))
+            }
         }
-        Ok(())
     }
 
-    pub fn decrypt_digit(&mut self, digits: &[u8]) -> Result<u32, Error> {
+    pub fn decrypt_digit(&mut self, digits: &[u8], ending: Option<usize>) -> Result<u32, Error> {
         let start = self.next_path()?;
-        let end = digits.iter().fold(0usize, |v, &d| v * 81 + d as usize);
-        let capacity = match self.config.movement {
-            Movement::Continuous => self.geometry.width * self.geometry.height,
-            Movement::Switch(_) => self.geometry.cells as usize,
+        let value = digits.iter().fold(0usize, |v, &d| v * 81 + d as usize);
+        let end = if let Some(grid) = ending {
+            if value >= self.geometry.cells as usize {
+                return Err(Error::InvalidCiphertext);
+            }
+            match self.config.movement {
+                Movement::Continuous if grid < self.geometry.per_region => {
+                    let flat = start - start % self.geometry.per_region + grid;
+                    self.region_position(flat, self.locate(flat, value as u32))
+                }
+                Movement::Switch(_) if self.path.last().is_some_and(|hop| hop.grid == grid) => {
+                    self.locate(grid, value as u32)
+                }
+                _ => return Err(Error::InvalidCiphertext),
+            }
+        } else {
+            // Revision 1 stored the row-major cell itself.
+            let capacity = match self.config.movement {
+                Movement::Continuous => self.geometry.width * self.geometry.height,
+                Movement::Switch(_) => self.geometry.cells as usize,
+            };
+            if value >= capacity {
+                return Err(Error::InvalidCiphertext);
+            }
+            value
         };
-        if end >= capacity {
-            return Err(Error::InvalidCiphertext);
-        }
         let initial = self.walk(end, true);
         let local = match self.config.movement {
             Movement::Continuous => {
-                let layout = &self.config.layout;
-                let x = initial % self.geometry.width;
-                let y = initial / self.geometry.width;
-                let tile = y / layout.height * layout.columns + x / layout.width;
+                let (tile, local) = self.split_position(initial);
                 if tile != start % self.geometry.per_region {
                     return Err(Error::InvalidCiphertext);
                 }
-                (y % layout.height) * layout.width + x % layout.width
+                local
             }
             Movement::Switch(_) => self.locate(start, self.label(self.path[0].grid, initial)),
         };
         Ok(self.label(start, local))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn east_from_middle_grid_reads_the_right_grids_label_in_the_same_region() {
+        let mut config = Configuration {
+            start: Sequence::Fixed(13),
+            hops: Sequence::Fixed(1),
+            directions: Sequence::Fixed(3),
+            distances: Sequence::Fixed(9),
+            ..Configuration::default()
+        };
+        config.layout.regions = 2;
+        let geometry = Geometry::new(&config).unwrap();
+        let keys = Keys::new(&[5; 32], &[9; 19]);
+        let mut forward = Engine::new(&config, &keys, geometry, 81).unwrap();
+        let mut inverse = Engine::new(&config, &keys, geometry, 81).unwrap();
+        for cell in 0..81 {
+            let input = forward.label(13, cell);
+            let expected = forward.label(14, cell);
+            let (label, tile) = forward.encrypt_digit(input).unwrap();
+            assert_eq!((label, tile), (expected, 5));
+            assert_eq!(
+                inverse.decrypt_digit(&[label as u8], Some(tile)).unwrap(),
+                input
+            );
+        }
     }
 }

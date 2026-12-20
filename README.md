@@ -10,6 +10,8 @@ Extract the ZIP and double-click **Runes.exe**. No installer, terminal or develo
 
 The default settings are ready to use. **Advanced settings** lets you save and load presets, change grids and movement, and arrange dictionary and preprocessing passes. The recipient needs only the complete ciphertext and the matching key. Keep the key file private and backed up. The current plaintext limit is 8 MiB, with additional Core work limits for expensive configurations.
 
+**Upgrading** — Keep your existing keys. The updated desktop and CLI open earlier integrated messages. Both computers need the update to read new messages. Existing presets with a list of starting grids now choose one entry for the whole message.
+
 Runes is an experimental spatial cipher. Its confidentiality remains an open research question. The desktop and command-line programs both call the [integrated Rust Core](crates/runes-core/src/runes/mod.rs) directly and share the same 32-byte key files and authenticated message format.
 
 ## For developers
@@ -49,9 +51,9 @@ fn round_trip(bytes: &[u8], key: &[u8; 32]) -> Result<Vec<u8>, runes_core::Error
 }
 ```
 
-The default uses a continuous 27×27 region of nine independently seeded 9×9 grids. Each spatial digit gets its own starting grid, 1–4 hops, eight possible directions and distances from 1 through 2³²−1. A walk crosses internal seams and flanks at the ends of the full row, column or finite diagonal. The region comes from the recovered starting grid. The endpoint records the exact cell within that region.
+The default uses a continuous 27×27 region of nine independently seeded 9×9 grids. Runes chooses one starting grid per message. Each spatial digit gets its own 1–4 hops, eight possible directions and distances from 1 through 2³²−1. A walk crosses internal seams and flanks at the ends of the full row, column or finite diagonal. The spatial ciphertext contains the symbols occupying the landing cells. The [integrated message format](specifications/integrated-v2.md) records the ending grids inside the encrypted instructions.
 
-Runes encrypts the data spatially. A fresh 19-byte salt and the shared key reproduce the grid shuffles, walks, preprocessing choices and instruction placement using separate HKDF-SHA256 roles. ChaCha20-Poly1305 encrypts the configuration. Its associated data binds the format context, salt, embedded length and ordered Runes endpoint digits. The receiver extracts and authenticates the record before interpreting it or reversing any walk. Preserve the exact UTF-8 string.
+Runes encrypts the data spatially. A fresh 19-byte salt and the shared key reproduce the grid shuffles, walks, preprocessing choices and instruction placement using separate HKDF-SHA256 roles. ChaCha20-Poly1305 encrypts the configuration, resolved start and packed ending-grid identifiers. Its associated data binds the format context, salt, embedded length and ordered spatial ciphertext. The receiver authenticates the record before interpreting it or reversing any walk. Preserve the exact UTF-8 string.
 
 ### Configuring the cipher
 
@@ -85,11 +87,11 @@ let config = Configuration {
 };
 ```
 
-- `Sequence` supports fixed values, repeating lists and inclusive generated ranges. Start and hop count advance per digit. Direction, distance and optional `Movement::Switch` grid selections advance per hop across digit boundaries. Directions 1–8 are clockwise from north. Zero distance consumes the hop. Switching carries the current ID into the selected arrangement before moving.
+- For `start`, a fixed grid applies to the entire message. A range or list supplies choices for a single draw. Hop counts advance per spatial digit. Direction, distance and optional `Movement::Switch` grid selections advance per hop across digit boundaries. Directions 1–8 are clockwise from north. Zero distance consumes the hop. Switching carries the current ID into the selected arrangement before moving.
 - The default [English vocabulary](crates/runes-core/src/runes/english-v1.txt) has 1,510 ordered entries plus seven whitespace and punctuation patterns. Variable tokenization chooses among all matching prefixes and the literal. Longest-match mode takes the longest available sequence. Literals preserve all 256 byte values. New IDs start at the preceding vocabulary size. Passes reverse in last-to-first order.
 - Each representation adds a multiple of the preceding vocabulary size to a token ID. The default offers four choices. Dummy and padding passes each reserve their own removable ID. The number of grid digits adapts to the vocabulary and grid area. The visible alphabet always has 81 glyphs.
-- The compact default record identifies the built-in configuration. Custom settings, including custom dictionary contents, travel inside the protected instructions. Their size contributes to message length. The default adds 51 glyphs plus six per token. Tokenization and padding affect the visible length. This experimental encoding is subject to review.
-- Core uses checked 64-bit vocabulary arithmetic and resource budgets. A single call permits up to 8 MiB of input, 8,388,608 total grid cells, an 8 MiB instruction record, 67,108,864 output glyphs and 67,108,864 hops. Intermediate token, dictionary, path and work budgets can reduce the effective input limit. Invalid configurations and over-budget encryption return an error. Opening rejects malformed or unauthenticated messages.
+- The default emits three landing symbols per token and packs two ending-grid numbers per protected byte. Custom settings and dictionary contents travel inside the protected instructions. Tokenization and padding affect the visible message length.
+- Core uses checked 64-bit vocabulary arithmetic and resource budgets. A single call permits up to 8 MiB of input, 8,388,608 total grid cells, 8 MiB of serialized configuration, 16,777,215 bytes of protected instructions including the tag, 67,108,864 output glyphs and 67,108,864 hops. Intermediate token, dictionary, path and work budgets can reduce the effective input limit. Invalid configurations and over-budget encryption return an error. Opening rejects malformed or unauthenticated messages.
 
 Run `cargo test --locked -p runes-core --test integrated` for [end-to-end checks](crates/runes-core/tests/integrated.rs), including recovery in a new process. The separate revision 2 frame and Lab research formats retain their own APIs and fixtures.
 

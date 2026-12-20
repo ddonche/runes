@@ -20,8 +20,8 @@ pub(crate) struct Settings {
     /// Number of regions.
     #[arg(long)]
     regions: Option<usize>,
-    /// Starting grid per position, numbered from zero across regions. Default: auto.
-    #[arg(long, value_name = "SEQ")]
+    /// One starting grid per message. Use auto, a grid number, a range or a list of choices.
+    #[arg(long, value_name = "GRID")]
     start: Option<String>,
     /// Switch grids per hop using a sequence or auto. Use off for continuous flanking.
     #[arg(long, value_name = "SEQ")]

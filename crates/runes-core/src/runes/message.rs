@@ -1,5 +1,5 @@
-//! KIC framing. Only the configuration enters the AEAD plaintext.
-use super::{Configuration, Keys, DOMAIN};
+//! KIC framing. The protected instructions contain configuration and ending grids.
+use super::{Configuration, Keys, Sequence, DOMAIN};
 use crate::{schedule::draw, Error, ALPHABET, WORK_LIMIT};
 use bincode::Options;
 use hmac::{Hmac, Mac};
@@ -7,40 +7,116 @@ use ring::aead::{Aad, LessSafeKey, Nonce, UnboundKey, CHACHA20_POLY1305};
 use sha2::Sha256;
 use zeroize::Zeroizing;
 
-const MAX_RECORD: usize = 8 << 20;
+const MAX_CONFIG: usize = 8 << 20;
+// The existing three-byte length includes the authentication tag.
+const MAX_SEALED: usize = 0xff_ffff;
 const SALT_DIGITS: usize = 24;
 const LENGTH_DIGITS: usize = 4;
 const TAG: usize = 16;
 
 fn codec() -> impl Options {
     bincode::DefaultOptions::new()
-        .with_limit(MAX_RECORD as u64)
+        .with_limit(MAX_CONFIG as u64)
         .reject_trailing_bytes()
 }
 
 pub(super) fn serialize(config: &Configuration) -> Result<Vec<u8>, Error> {
-    // The short form identifies the immutable revision-1 configuration.
-    if *config == Configuration::revision_one() {
-        return Ok(vec![1, 0]);
+    if let Sequence::Fixed(start) = config.start {
+        let mut standard = Configuration::revision_one();
+        standard.start = config.start.clone();
+        if *config == standard && start < 9 {
+            return Ok(vec![2, 0, start as u8]);
+        }
     }
-    let mut bytes = vec![1, 1];
+    let mut bytes = vec![2, 1, 0, 0, 0];
     codec()
         .serialize_into(&mut bytes, config)
         .map_err(|_| Error::ResourceLimit)?;
-    if bytes.len() > MAX_RECORD {
+    let len = bytes.len() - 5;
+    if len > MAX_CONFIG {
         return Err(Error::ResourceLimit);
     }
+    bytes[2..5].copy_from_slice(&(len as u32).to_le_bytes()[..3]);
     Ok(bytes)
 }
 
-fn parse(record: &[u8]) -> Result<Configuration, Error> {
-    match record {
-        [1, 0] => Ok(Configuration::revision_one()),
-        [1, 1, data @ ..] => codec()
+pub(super) fn parse(record: &[u8]) -> Result<(Configuration, Option<&[u8]>), Error> {
+    let custom = |data: &[u8]| -> Result<Configuration, Error> {
+        if data.len() > MAX_CONFIG {
+            return Err(Error::InvalidCiphertext);
+        }
+        codec()
             .deserialize(data)
-            .map_err(|_| Error::InvalidCiphertext),
+            .map_err(|_| Error::InvalidCiphertext)
+    };
+    match record {
+        [1, 0] => Ok((Configuration::revision_one(), None)),
+        [1, 1, data @ ..] => Ok((custom(data)?, None)),
+        [2, 0, start, ends @ ..] if *start < 9 => {
+            let mut config = Configuration::revision_one();
+            config.start = Sequence::Fixed(u32::from(*start));
+            Ok((config, Some(ends)))
+        }
+        [2, 1, a, b, c, data @ ..] => {
+            let size = u32::from_le_bytes([*a, *b, *c, 0]) as usize;
+            let (encoded, ends) = data
+                .split_at_checked(size)
+                .ok_or(Error::InvalidCiphertext)?;
+            let config = custom(encoded)?;
+            if !matches!(config.start, Sequence::Fixed(_)) {
+                return Err(Error::InvalidCiphertext);
+            }
+            Ok((config, Some(ends)))
+        }
         _ => Err(Error::InvalidCiphertext),
     }
+}
+
+// Grid IDs use the minimum fixed bit width. Pack from the low bit upward.
+// A one-grid region needs no extra bytes, even for a nonempty message.
+pub(super) fn append_grids(
+    record: &mut Vec<u8>,
+    count: usize,
+    bits: usize,
+) -> Result<&mut [u8], Error> {
+    let start = record.len();
+    let bytes = count
+        .checked_mul(bits)
+        .ok_or(Error::ResourceLimit)?
+        .div_ceil(8);
+    if bytes > MAX_SEALED - TAG - start {
+        return Err(Error::ResourceLimit);
+    }
+    record.resize(start + bytes, 0);
+    Ok(&mut record[start..])
+}
+
+pub(super) fn write_grid(out: &mut [u8], index: usize, bits: usize, mut id: usize) {
+    let offset = index * bits;
+    let mut used = offset % 8;
+    for byte in &mut out[offset / 8..(offset + bits).div_ceil(8)] {
+        *byte |= (id << used) as u8;
+        id >>= 8 - used;
+        used = 0;
+    }
+    debug_assert_eq!(id, 0);
+}
+
+pub(super) fn validate_grids(data: &[u8], count: usize, bits: usize) -> Result<(), Error> {
+    let used = count.checked_mul(bits).ok_or(Error::InvalidCiphertext)?;
+    if data.len() != used.div_ceil(8) || (used % 8 != 0 && data[used / 8] >> (used % 8) != 0) {
+        return Err(Error::InvalidCiphertext);
+    }
+    Ok(())
+}
+
+pub(super) fn read_grid(data: &[u8], index: usize, bits: usize) -> usize {
+    let offset = index * bits;
+    let mut id = 0usize;
+    for &byte in data[offset / 8..(offset + bits).div_ceil(8)].iter().rev() {
+        id = (id << 8) | byte as usize;
+    }
+    (id >> (offset % 8)) & ((1 << bits) - 1)
 }
 
 // Same big-endian radix conversion as Lab, up to 19 bytes per block.
@@ -137,6 +213,9 @@ pub(super) fn seal(
     endpoints: &[u8],
 ) -> Result<String, Error> {
     let size = record.len() + TAG;
+    if size > MAX_SEALED {
+        return Err(Error::ResourceLimit);
+    }
     let length = (size as u32).to_le_bytes();
     let body_len = LENGTH_DIGITS + width(size) + endpoints.len();
     if body_len + SALT_DIGITS > WORK_LIMIT {
@@ -170,7 +249,13 @@ pub(super) fn seal(
     Ok(message)
 }
 
-pub(super) fn open(message: &str, key: &[u8; 32]) -> Result<(Keys, Configuration, Vec<u8>), Error> {
+pub(super) struct Opened {
+    pub keys: Keys,
+    pub record: Zeroizing<Vec<u8>>,
+    pub payload: Vec<u8>,
+}
+
+pub(super) fn open(message: &str, key: &[u8; 32]) -> Result<Opened, Error> {
     if message.len() > 2 * WORK_LIMIT {
         return Err(Error::ResourceLimit);
     }
@@ -203,15 +288,20 @@ pub(super) fn open(message: &str, key: &[u8; 32]) -> Result<(Keys, Configuration
     };
     let length = unpack(&take(LENGTH_DIGITS)?, 3)?;
     let size = u32::from_le_bytes([length[0], length[1], length[2], 0]) as usize;
-    if !(TAG + 2..=MAX_RECORD + TAG).contains(&size) || width(size) + LENGTH_DIGITS > body_len {
+    if !(TAG + 2..=MAX_SEALED).contains(&size) || width(size) + LENGTH_DIGITS > body_len {
         return Err(Error::InvalidCiphertext);
     }
     let mut record = Zeroizing::new(unpack(&take(width(size))?, size)?);
     drop(next);
     let endpoints: Vec<_> = body.iter().copied().filter(|&v| v != 255).collect();
     let (cipher, nonce) = protection(&keys, &salt);
-    let clear = cipher
+    cipher
         .open_in_place(nonce, associated(&salt, &length, &endpoints), &mut record)
         .map_err(|_| Error::InvalidCiphertext)?;
-    Ok((keys, parse(clear)?, endpoints))
+    record.truncate(size - TAG);
+    Ok(Opened {
+        keys,
+        record,
+        payload: endpoints,
+    })
 }

@@ -26,10 +26,15 @@ fn sequence(ui: &mut Ui, name: &str, source: &mut Sequence, min: u32, max: u32) 
     ui.push_id(name, |ui| {
         ui.horizontal(|ui| {
             ui.add_sized([120., 32.], Label::new(name));
+            let list_label = if name == "Starting grid" {
+                "Pick one from list"
+            } else {
+                "Repeating list"
+            };
             let selected = match source {
                 Sequence::Fixed(_) => "Fixed",
                 Sequence::Range(..) => "Random range",
-                Sequence::Repeat(_) => "Repeating list",
+                Sequence::Repeat(_) => list_label,
             };
             ComboBox::from_id_salt("type")
                 .selected_text(selected)
@@ -39,7 +44,7 @@ fn sequence(ui: &mut Ui, name: &str, source: &mut Sequence, min: u32, max: u32) 
                     for (label, new) in [
                         ("Fixed", Sequence::Fixed(min)),
                         ("Random range", Sequence::Range(min, initial)),
-                        ("Repeating list", Sequence::Repeat(vec![min])),
+                        (list_label, Sequence::Repeat(vec![min])),
                     ] {
                         if ui.selectable_label(selected == label, label).clicked()
                             && selected != label
@@ -144,7 +149,7 @@ fn layout_panel(ui: &mut Ui, config: &mut Configuration) {
     sequence(ui, "Distance", &mut config.distances, 0, u32::MAX);
     ui.label(
         RichText::new(format!(
-            "Grid numbers run from 0 to {max}. Click a number to type or drag to adjust it."
+            "One starting grid per message. Choose a grid from 0 to {max}, or draw once from a range or list."
         ))
         .color(MUTED),
     );

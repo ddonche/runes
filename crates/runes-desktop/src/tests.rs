@@ -3,6 +3,22 @@ use runes_core::runes::{Dictionary, Layout, Movement, Pass, Sequence, Tokenizati
 use std::fs;
 
 #[test]
+fn desktop_opens_messages_from_both_packaged_cli_versions() -> Result<()> {
+    let key = std::array::from_fn(|i| i as u8);
+    let old = include_str!("../../runes-core/tests/integrated-v1.txt");
+    let new = include_str!("../../runes-core/tests/integrated-v2.txt");
+    for message in old.lines().chain(new.lines()) {
+        let Output::Text(text) =
+            transform(Input::Text(message.to_owned()), &key, false, &custom())?
+        else {
+            panic!("expected a text message")
+        };
+        assert_eq!(text, "GOBLIN");
+    }
+    Ok(())
+}
+
+#[test]
 fn opening_a_dropped_message_preserves_the_text_workspace() -> Result<()> {
     let directory = tempfile::tempdir()?;
     let path = directory.path().join("note.runes");

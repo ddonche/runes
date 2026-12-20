@@ -31,7 +31,8 @@ const MAX_ITEMS: usize = WORK_LIMIT / std::mem::size_of::<u64>();
 pub struct Configuration {
     pub layout: Layout,
     pub movement: Movement,
-    /// Flat grid number, in region order then row-major grid order.
+    /// One grid for the message, in region order then row-major grid order.
+    /// Range and Repeat specify choices from which one start is drawn.
     pub start: Sequence,
     pub hops: Sequence,
     /// 1 through 8 clockwise from north.
@@ -106,7 +107,9 @@ pub fn encrypt(plaintext: &[u8], key: &[u8; 32], config: &Configuration) -> Resu
     getrandom::getrandom(&mut salt).map_err(|_| Error::RandomSource)?;
     let keys = Keys::new(key, &salt);
     let layout = spatial::Geometry::new(config)?;
-    let record = message::serialize(config)?;
+    let mut resolved = config.clone();
+    resolved.start = Sequence::Fixed(config.start.message_start(&keys)?);
+    let mut record = message::serialize(&resolved)?;
     let codec = symbolic::Codec::new(&config.passes)?;
     let tokens = codec.encode(plaintext, &keys)?;
     let digits = digits_for(codec.vocabulary, layout.cells);
@@ -114,8 +117,11 @@ pub fn encrypt(plaintext: &[u8], key: &[u8; 32], config: &Configuration) -> Resu
         .len()
         .checked_mul(digits)
         .ok_or(Error::ResourceLimit)?;
-    let mut engine = spatial::Engine::new(config, &keys, layout, count)?;
-    let mut endpoints = Vec::with_capacity(count * layout.endpoint_digits);
+    let mut engine = spatial::Engine::new(&resolved, &keys, layout, count)?;
+    let ends = message::append_grids(&mut record, count, layout.ending_bits)?;
+    let width = digits_for(layout.cells, 81);
+    let mut payload = vec![0; count * width];
+    let mut symbols = payload.chunks_exact_mut(width).enumerate();
     for mut token in tokens {
         let mut positions = [0u32; 64];
         for digit in positions[..digits].iter_mut().rev() {
@@ -123,10 +129,18 @@ pub fn encrypt(plaintext: &[u8], key: &[u8; 32], config: &Configuration) -> Resu
             token /= layout.cells;
         }
         for &digit in &positions[..digits] {
-            engine.encrypt_digit(digit, &mut endpoints)?;
+            let (mut label, grid) = engine.encrypt_digit(digit)?;
+            let (index, symbol) = symbols.next().ok_or(Error::InvalidConfiguration)?;
+            message::write_grid(ends, index, layout.ending_bits, grid);
+            // A standard grid emits its landing character directly. Larger
+            // grids may require more than one glyph to name a symbol.
+            for ch in symbol.iter_mut().rev() {
+                *ch = (label % 81) as u8;
+                label /= 81;
+            }
         }
     }
-    message::seal(&keys, &salt, record, &endpoints)
+    message::seal(&keys, &salt, record, &payload)
 }
 
 /// Authenticate before parsing instructions or running the inverse transformations.
@@ -135,25 +149,36 @@ pub fn decrypt(message: &str, key: &[u8; 32]) -> Result<Vec<u8>, Error> {
 }
 
 fn open(message: &str, key: &[u8; 32]) -> Result<Vec<u8>, Error> {
-    let (keys, config, endpoints) = message::open(message, key)?;
+    let message::Opened {
+        keys,
+        record,
+        payload,
+    } = message::open(message, key)?;
+    let (config, ends) = message::parse(&record)?;
     let layout = spatial::Geometry::new(&config)?;
     let codec = symbolic::Codec::new(&config.passes)?;
     let digits = digits_for(codec.vocabulary, layout.cells);
-    let stride = digits * layout.endpoint_digits;
-    if !endpoints.len().is_multiple_of(stride) || endpoints.len() / stride > MAX_ITEMS {
+    let width = if ends.is_some() {
+        digits_for(layout.cells, 81)
+    } else {
+        layout.legacy_digits
+    };
+    let stride = digits * width;
+    if !payload.len().is_multiple_of(stride) || payload.len() / stride > MAX_ITEMS {
         return Err(Error::InvalidCiphertext);
     }
-    let mut engine = spatial::Engine::new(
-        &config,
-        &keys,
-        layout,
-        endpoints.len() / layout.endpoint_digits,
-    )?;
-    let mut tokens = Vec::with_capacity(endpoints.len() / stride);
-    for chunk in endpoints.chunks_exact(stride) {
+    let count = payload.len() / width;
+    if let Some(data) = ends {
+        message::validate_grids(data, count, layout.ending_bits)?;
+    }
+    let mut engine = spatial::Engine::new(&config, &keys, layout, count)?;
+    let mut tokens = Vec::with_capacity(payload.len() / stride);
+    for (index, chunk) in payload.chunks_exact(stride).enumerate() {
         let mut token = 0u64;
-        for cell in chunk.chunks_exact(layout.endpoint_digits) {
-            let digit = engine.decrypt_digit(cell)?;
+        for (j, symbol) in chunk.chunks_exact(width).enumerate() {
+            let grid =
+                ends.map(|data| message::read_grid(data, index * digits + j, layout.ending_bits));
+            let digit = engine.decrypt_digit(symbol, grid)?;
             token = token
                 .checked_mul(layout.cells)
                 .and_then(|v| v.checked_add(digit as u64))

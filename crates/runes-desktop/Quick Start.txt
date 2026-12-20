@@ -3,6 +3,9 @@ RUNES DESKTOP FOR WINDOWS x64
 Extract the ZIP and double-click Runes.exe. The program includes Runes Core
 and the built-in English dictionary. No installation or terminal is needed.
 
+This update reads messages from the previous release. Install the update
+on both computers before exchanging new messages. Keep your existing key.
+
 FIRST MESSAGE
 
 1. Choose New key. Give the file a new name and save it somewhere private.
@@ -57,9 +60,14 @@ Grids & movement
 
   Click a number to type or drag it to adjust. Choose a fixed value, an
   inclusive random range or a repeating list. Use + and - to change the
-  list length. Starting grid and hop count advance per spatial digit.
+  list length. Runes uses one starting grid for the entire message. You
+  can fix it or let Runes choose once from a range or list. Saved lists
+  of starting grids now work as choices. Hop count varies per spatial digit.
   Direction, distance and optional grid selection advance per hop.
   Directions run clockwise from 1 (north) to 8 (northwest).
+
+  Each walk produces the symbol it lands on. Runes includes the ending
+  grid in the encrypted instructions so the walk can be reversed.
 
 Preprocessing
   Add, remove and reorder passes with the arrow buttons. You can use
